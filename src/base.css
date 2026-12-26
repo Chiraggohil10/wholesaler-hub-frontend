@@ -17,21 +17,24 @@
   font-style: italic;
 }
 :root {
-  --paper: #faf8f5;
+  --paper: #ffffff;
   --white: #fff;
-  --ink: #2e252b;
-  --plum: #4b2c40;
-  --berry: #804e65;
-  --faint: #f1ebe7;
-  --line: #ded6d1;
-  --muted: #71676d;
-  --sage: #416453;
-  --rose: #ebd9dc;
+  --ink: #22181a;
+  --plum: #7a1f2e;
+  --berry: #a83246;
+  --faint: #f3f6f5;
+  --line: #e3e0dc;
+  --muted: #6f5a5e;
+  --sage: #1f7a4d;
+  --rose: #f7e8e2;
+  --teal: #0d4d5c;
+  --gold: #c98a3a;
   --serif: Fraunces, Georgia, serif;
   font-family: DM, Arial, sans-serif;
   color: var(--ink);
   background: var(--paper);
   font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
 }
 * {
   box-sizing: border-box;
@@ -78,7 +81,7 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #96772d;
+  outline: 3px solid #0d4d5c;
   outline-offset: 3px;
 }
 h1,
@@ -149,13 +152,13 @@ small {
   filter: brightness(1.12);
 }
 .btn.secondary {
-  color: var(--plum);
+  color: var(--teal);
   background: transparent;
   border-color: var(--line);
 }
 .btn.green {
-  background: #32674e;
-  border-color: #32674e;
+  background: #1f7a4d;
+  border-color: #1f7a4d;
 }
 .btn.full {
   width: 100%;
@@ -242,8 +245,8 @@ small {
 .stepper button {
   display: grid;
   place-items: center;
-  width: 34px;
-  min-height: 34px;
+  width: 40px;
+  min-height: 40px;
 }
 .stepper span {
   min-width: 28px;
@@ -261,7 +264,7 @@ small {
   box-shadow: 0 16px 80px #311b302b;
 }
 .dialog::backdrop {
-  background: #27192278;
+  background: #22181a78;
 }
 .dialog-head {
   position: sticky;
@@ -319,6 +322,8 @@ small {
   min-width: 0;
 }
 .brand img {
+  flex: none;
+  object-fit: contain;
   width: 41px;
   height: 41px;
 }
@@ -384,4 +389,20 @@ small {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.brand span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.btn.teal {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+.pill {
+  max-width: 100%;
+}
+.options .pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

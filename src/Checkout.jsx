@@ -17,6 +17,7 @@ export function Bag({
   close,
   profile,
   token,
+  onConflict,
 }) {
   const [name, setName] = useState(
       profile?.name || sessionStorage.getItem("shop-name") || "",
@@ -33,6 +34,7 @@ export function Bag({
       0,
     ),
     balance = profile?.balance || 0;
+  const selectedBranch = data.branches.find((b) => b.id === branch);
   const unavailable = rows.some((r) => !r.v || r.v.stock < r.qty);
   useEffect(() => {
     setLink("");
@@ -44,7 +46,12 @@ export function Bag({
     setError("");
     setBusy(action);
     try {
-      const body = { name: name.trim(), branchId: branch, items: cart };
+      const body = {
+        name: (profile?.name || name).trim(),
+        branchId: branch,
+        items: cart,
+        expected: { total, balance, whatsapp: selectedBranch.whatsapp },
+      };
       sessionStorage.setItem("shop-name", body.name);
       if (action === "pdf") {
         const blob = await request("/checkout/pdf", {
@@ -83,6 +90,7 @@ export function Bag({
       }
     } catch (e) {
       setError(e.message);
+      if (e.status === 409 || e.status === 401) await onConflict();
     } finally {
       setBusy("");
     }
@@ -135,13 +143,13 @@ export function Bag({
               <b>{rupees((r.v?.price || 0) * r.qty)}</b>
             </article>
           ))}
-          <form onSubmit={checkout} className="stack">
+          <form onSubmit={checkout} className="stack checkout-form">
             <label className="field">
               Customer name
               <input
                 required
                 maxLength="120"
-                value={name}
+                value={profile?.name || name}
                 readOnly={!!profile}
                 onChange={(e) => setName(e.target.value)}
                 autoComplete="name"
@@ -162,6 +170,12 @@ export function Bag({
                 ))}
               </select>
             </label>
+            {data.branches.find((b) => b.id === branch) && (
+              <p className="checkout-branch-note">
+                Your order will open a WhatsApp conversation with the selected
+                branch.
+              </p>
+            )}
             <div className="totals">
               <div>
                 <span>Bill total</span>
@@ -189,15 +203,25 @@ export function Bag({
             <button
               className="btn green full"
               value="whatsapp"
-              disabled={!!busy || unavailable}
+              disabled={
+                !!busy ||
+                unavailable ||
+                !selectedBranch ||
+                (!!token && !profile)
+              }
             >
               <MessageCircle size={18} />
               {busy === "whatsapp" ? "Preparing order…" : "Confirm on WhatsApp"}
             </button>
             <button
-              className="btn secondary full"
+              className="btn teal full"
               value="pdf"
-              disabled={!!busy || unavailable}
+              disabled={
+                !!busy ||
+                unavailable ||
+                !selectedBranch ||
+                (!!token && !profile)
+              }
             >
               <FileDown size={17} />
               {busy === "pdf"

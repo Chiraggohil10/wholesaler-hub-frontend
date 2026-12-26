@@ -67,18 +67,25 @@ function App() {
     window.addEventListener("hashchange", fn);
     return () => window.removeEventListener("hashchange", fn);
   }, []);
+  async function refreshProfile() {
+    if (!token) return;
+    try {
+      const result = await request("/auth/me", { token });
+      setProfile(result.customer);
+    } catch (e) {
+      if (e.status === 401) {
+        sessionStorage.removeItem("shop-token");
+        setToken("");
+        setProfile(null);
+      }
+    }
+  }
   useEffect(() => {
-    if (token)
-      request("/auth/me", { token })
-        .then((r) => setProfile(r.customer))
-        .catch((e) => {
-          if (e.status === 401) {
-            sessionStorage.removeItem("shop-token");
-            setToken("");
-            setProfile(null);
-          }
-        });
+    refreshProfile();
   }, [token]);
+  useEffect(() => {
+    if (modal === "bag" || modal === "account") refreshProfile();
+  }, [modal]);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => setToast(""), 2500);
@@ -308,17 +315,21 @@ function App() {
       </footer>
       <div className="bottom-nav">
         {[
-          [House, "Home", () => go("/")],
-          [Grid2X2, "Catalogue", () => go("/catalogue")],
-          [Heart, "Saved", () => go("/wishlist")],
+          [House, "Home", () => go("/"), "/"],
+          [Grid2X2, "Catalogue", () => go("/catalogue"), "/catalogue"],
+          [Heart, "Saved", () => go("/wishlist"), "/wishlist"],
           [
             ShoppingBag,
             "Bag" + (bagCount ? " · " + bagCount : ""),
             () => setModal("bag"),
           ],
           [UserRound, "Account", () => setModal("account")],
-        ].map(([Icon, label, fn]) => (
-          <button key={label} onClick={fn}>
+        ].map(([Icon, label, fn, path]) => (
+          <button
+            key={label}
+            onClick={fn}
+            aria-current={path === route ? "page" : undefined}
+          >
             <Icon size={18} />
             {label}
           </button>
@@ -338,6 +349,9 @@ function App() {
             setBranch,
             profile,
             token,
+            onConflict: async () => {
+              await Promise.all([refresh(), refreshProfile()]);
+            },
             close: () => setModal(""),
           }}
         />
@@ -369,15 +383,23 @@ function App() {
       {modal === "menu" && (
         <Dialog title="Menu" onClose={() => setModal("")}>
           <div className="pad stack">
-            {nav.map(([url, label]) => (
-              <button
-                className="btn secondary"
-                key={url}
-                onClick={() => go(url)}
-              >
-                {label}
-              </button>
-            ))}
+            {[["/", "Home"], ...nav, ["/wishlist", "Wishlist"]].map(
+              ([url, label]) => (
+                <button
+                  className="btn secondary"
+                  key={url}
+                  onClick={() => go(url)}
+                >
+                  {label}
+                </button>
+              ),
+            )}
+            <button
+              className="btn secondary"
+              onClick={() => setModal("account")}
+            >
+              Your account
+            </button>
           </div>
         </Dialog>
       )}

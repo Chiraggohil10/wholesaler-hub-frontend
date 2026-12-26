@@ -11,6 +11,7 @@ import {
   Search,
   SlidersHorizontal,
   Play,
+  X,
 } from "lucide-react";
 import { media, rupees, Stepper } from "./core";
 export const prodUrl = (id) => "#/product/" + encodeURIComponent(id);
@@ -71,11 +72,25 @@ export function Catalogue({
       (!onlySaved || saved.includes(p.id)) &&
       (cat === "all" || p.categoryId === cat) &&
       (stock === "all" || inStock(p) === (stock === "in")) &&
-      [p.name, p.sku, p.fabric, ...p.variants.map((v) => v.colour)]
+      [
+        p.name,
+        p.sku,
+        p.fabric,
+        data.categories.find((c) => c.id === p.categoryId)?.name,
+        ...p.variants.flatMap((v) => [v.colour, v.size]),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  function resetFilters() {
+    setCat("all");
+    setStock("all");
+    setSort("featured");
+    setQuery("");
+  }
+  const filtered =
+    cat !== "all" || stock !== "all" || sort !== "featured" || !!query.trim();
   if (sort !== "featured")
     items.sort((a, b) =>
       sort === "name"
@@ -94,15 +109,38 @@ export function Catalogue({
               : data.settings.collectionIntro}
           </p>
         </div>
-        <button
-          className="btn secondary"
-          onClick={() => setFilters(!filters)}
-          aria-expanded={filters}
-        >
-          <SlidersHorizontal size={16} /> Filters
-        </button>
       </div>
       <div className="catalog-tools">
+        <div className="catalog-search-row">
+          <label className="catalog-search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Find products"
+              placeholder="Search products"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="icon"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </label>
+          <button
+            className="btn secondary"
+            type="button"
+            aria-expanded={filters}
+            onClick={() => setFilters(!filters)}
+          >
+            <SlidersHorizontal size={16} /> Filters
+          </button>
+        </div>
         <div className="chips">
           {[
             ["all", "All styles"],
@@ -112,23 +150,22 @@ export function Catalogue({
               key={id}
               className={"pill " + (cat === id ? "active" : "")}
               onClick={() => setCat(id)}
+              aria-pressed={cat === id}
             >
               {name}
             </button>
           ))}
+          <button
+            className={"pill " + (stock === "out" ? "active" : "")}
+            aria-pressed={stock === "out"}
+            onClick={() => setStock(stock === "out" ? "all" : "out")}
+          >
+            Out of stock
+          </button>
         </div>
       </div>
-      {(filters || query) && (
+      {filters && (
         <div className="filter-bar">
-          <label className="field">
-            Search
-            <input
-              type="search"
-              placeholder="Name, fabric or SKU"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
           <label className="field">
             Availability
             <select
@@ -156,6 +193,16 @@ export function Catalogue({
           </label>
         </div>
       )}
+      <div className="catalog-results">
+        <span role="status">
+          {items.length} {items.length === 1 ? "product" : "products"}
+        </span>
+        {filtered && (
+          <button className="textbtn" onClick={resetFilters}>
+            Reset filters
+          </button>
+        )}
+      </div>
       {items.length ? (
         <div className="product-grid">
           {items.map((p) => (
@@ -238,6 +285,7 @@ export function Product({ p, data, saved, toggle, onAdd }) {
                   <button
                     className={"pill " + (s === v.size ? "active" : "")}
                     key={s}
+                    aria-pressed={s === v.size}
                     onClick={() =>
                       select(
                         p.variants.find((x) => x.size === s && x.stock) ||
@@ -259,6 +307,7 @@ export function Product({ p, data, saved, toggle, onAdd }) {
                     <button
                       className={"pill " + (x.id === v.id ? "active" : "")}
                       key={x.id}
+                      aria-pressed={x.id === v.id}
                       onClick={() => select(x)}
                     >
                       {x.colour}
@@ -277,7 +326,7 @@ export function Product({ p, data, saved, toggle, onAdd }) {
               />
               <button
                 className="btn"
-                disabled={!v.stock}
+                disabled={!v.stock || qty > v.stock}
                 onClick={() => onAdd(p, v, qty)}
               >
                 Add to bag <Plus size={16} />
@@ -285,6 +334,7 @@ export function Product({ p, data, saved, toggle, onAdd }) {
               <button
                 className="icon"
                 aria-label="Save style"
+                aria-pressed={saved.includes(p.id)}
                 onClick={() => toggle(p.id)}
               >
                 <Heart
