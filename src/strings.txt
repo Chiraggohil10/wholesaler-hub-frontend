@@ -185,3 +185,38 @@ reviews|અભિપ્રાય|समीक्षाएँ
 View Google reviews|Google અભિપ્રાય જુઓ|Google समीक्षाएँ देखें
 Incorrect email or password.|ઈમેલ અથવા પાસવર્ડ ખોટો છે.|ईमेल या पासवर्ड गलत है।
 Too many attempts. Try again later.|ઘણા પ્રયાસો થયા. થોડા સમય પછી પ્રયાસ કરો.|कई कोशिशें हुईं। थोड़ी देर बाद कोशिश करें।
+Shop by category|કેટેગરી પ્રમાણે ખરીદો|कैटेगरी के अनुसार खरीदें
+View all|બધું જુઓ|सभी देखें
+Information|માહિતી|जानकारी
+Order items|ઓર્ડરની વસ્તુઓ|ऑर्डर की वस्तुएँ
+Order summary|ઓર્ડરનો સારાંશ|ऑर्डर सारांश
+Sign in to order|ઓર્ડર કરવા લૉગિન કરો|ऑर्डर के लिए लॉगिन करें
+Your cart will be saved while you sign in.|લૉગિન કરતી વખતે તમારું કાર્ટ સેવ રહેશે.|लॉगिन करते समय आपका कार्ट सेव रहेगा।
+Place order|ઓર્ડર કરો|ऑर्डर करें
+No online payment. Your branch will confirm availability and payment.|ઓનલાઈન ચુકવણી નથી. શાખા ઉપલબ્ધતા અને ચુકવણીની પુષ્ટિ કરશે.|ऑनलाइन भुगतान नहीं। शाखा उपलब्धता और भुगतान की पुष्टि करेगी।
+Order request saved|ઓર્ડર વિનંતી સેવ થઈ|ऑर्डर अनुरोध सेव हो गया
+Your order is now visible to the selected branch. Stock and payment are confirmed by the branch.|તમારો ઓર્ડર પસંદ કરેલી શાખાને દેખાય છે. સ્ટોક અને ચુકવણીની પુષ્ટિ શાખા કરશે.|आपका ऑर्डर चुनी हुई शाखा को दिख रहा है। स्टॉक और भुगतान की पुष्टि शाखा करेगी।
+Order reference|ઓર્ડર નંબર|ऑर्डर नंबर
+Continue to WhatsApp|WhatsApp પર આગળ વધો|WhatsApp पर आगे बढ़ें
+Your wholesale account|તમારું હોલસેલ એકાઉન્ટ|आपका थोक अकाउंट
+Sign in to place orders, view bills and reorder your favourites.|ઓર્ડર કરવા, બિલ જોવા અને ફરી ઓર્ડર કરવા લૉગિન કરો.|ऑर्डर करने, बिल देखने और फिर ऑर्डर करने के लिए लॉगिन करें।
+Order history|ઓર્ડર ઇતિહાસ|ऑर्डर हिस्ट्री
+Secure account|સુરક્ષિત એકાઉન્ટ|सुरक्षित अकाउंट
+Fast repeat ordering|ઝડપી ફરી ઓર્ડર|जल्दी फिर ऑर्डर करें
+Company (optional)|કંપની (વૈકલ્પિક)|कंपनी (वैकल्पिक)
+Phone (optional)|ફોન (વૈકલ્પિક)|फ़ोन (वैकल्पिक)
+Show password|પાસવર્ડ બતાવો|पासवर्ड दिखाएँ
+Hide password|પાસવર્ડ છુપાવો|पासवर्ड छिपाएँ
+Sign in to continue your order.|ઓર્ડર ચાલુ રાખવા લૉગિન કરો.|ऑर्डर जारी रखने के लिए लॉगिन करें।
+Please wait…|મહેરબાની કરીને રાહ જુઓ…|कृपया प्रतीक्षा करें…
+Reorder|ફરી ઓર્ડર કરો|फिर ऑर्डर करें
+Refresh|તાજું કરો|रीफ्रेश करें
+Some items are no longer available.|કેટલીક વસ્તુઓ હવે ઉપલબ્ધ નથી.|कुछ वस्तुएँ अब उपलब्ध नहीं हैं।
+Sign in before placing an order.|ઓર્ડર પહેલાં લૉગિન કરો.|ऑर्डर से पहले लॉगिन करें।
+Quantity does not match the minimum or pack size.|જથ્થો ન્યૂનતમ અથવા પેક સાઇઝ મુજબ નથી.|मात्रा न्यूनतम या पैक साइज़ के अनुसार नहीं है।
+Minimum quantity|ન્યૂનતમ જથ્થો|न्यूनतम मात्रा
+Pack increment|પેક વધારો|पैक वृद्धि
+Choose options|વિકલ્પ પસંદ કરો|विकल्प चुनें
+Ready for pickup|લેવા માટે તૈયાર|पिकअप के लिए तैयार
+Completed|પૂર્ણ થયેલ|पूरा हुआ
+Your order is ready for pickup. Visit your selected branch.|તમારો ઓર્ડર લેવા માટે તૈયાર છે. પસંદ કરેલી શાખાની મુલાકાત લો.|आपका ऑर्डर पिकअप के लिए तैयार है। चुनी हुई शाखा पर जाएँ।

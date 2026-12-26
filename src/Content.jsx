@@ -144,7 +144,7 @@ export function Section({ section, data, branch, preview = false }) {
               {section.cards.map((c, i) => (
                 <div className="cms-card" key={i}>
                   <h3>{c.title}</h3>
-                  {c.price != null && (
+                  {section.showPrices !== false && c.price != null && (
                     <strong className="service-price">{rupees(c.price)}</strong>
                   )}
                   <p>{c.body}</p>
@@ -251,6 +251,7 @@ export function ContentPage({ data, branch, sectionKey }) {
 export function HomeContent({ data, branch }) {
   const sections = data.settings.sections.filter(
     (s) =>
+      s.showInHome ??
       !["privacy", "terms", "faq", "contact", "size-guide"].includes(s.key),
   );
   return (

@@ -46,19 +46,25 @@ export function displayCatalogue(data) {
     "footer",
   ])
     settings[k] = l(s[k]);
-  settings.sections = s.sections.map((r, i) => ({
-    ...r,
-    key: r.key || "section-" + i,
-    title: l(r.title),
-    body: l(r.body),
-    cards: (r.cards || []).map((c) => ({
-      ...c,
-      title: l(c.title),
-      body: l(c.body),
-      items: (c.items || []).map(l),
-    })),
-  }));
-  settings.links = s.links.map((r) => ({ ...r, label: l(r.label) }));
+  settings.sections = s.sections
+    .map((r, i) => ({
+      ...r,
+      key: r.key || "section-" + i,
+      title: l(r.title),
+      body: l(r.body),
+      cards: (r.cards || [])
+        .filter((c) => c.enabled !== false)
+        .map((c) => ({
+          ...c,
+          title: l(c.title),
+          body: l(c.body),
+          items: (c.items || []).map(l),
+        })),
+    }))
+    .filter((s) => s.enabled !== false);
+  settings.links = s.links
+    .filter((r) => r.enabled !== false)
+    .map((r) => ({ ...r, label: l(r.label) }));
   return {
     ...data,
     settings,

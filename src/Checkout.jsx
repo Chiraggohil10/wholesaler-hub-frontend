@@ -1,14 +1,33 @@
-import { t, local } from "./i18n";
+import { t } from "./i18n";
 import React, { useEffect, useState } from "react";
 import {
   FileDown,
   MessageCircle,
   ShoppingBag,
   Trash2,
-  ArrowUpRight,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  ShieldCheck,
+  UserRound,
+  Eye,
+  EyeOff,
+  Package,
+  RefreshCw,
 } from "lucide-react";
-import { Dialog, Stepper, media, request, rupees } from "./core";
+import { Stepper, media, request, rupees } from "./core";
 import { variantText } from "./product-options";
+import { presentation, minQty, stepQty, validQty } from "./presentation";
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 export function Bag({
   data,
   cart,
@@ -16,20 +35,18 @@ export function Bag({
   clear,
   branch,
   setBranch,
-  close,
   profile,
   token,
+  requireLogin,
   onConflict,
 }) {
-  const [name, setName] = useState(
-      profile?.name || sessionStorage.getItem("shop-name") || "",
-    ),
-    [error, setError] = useState(""),
+  const [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
-    [link, setLink] = useState("");
-  const rows = cart.map((row) => {
-    const p = data.products.find((p) => p.id === row.productId);
-    return { ...row, p, v: p?.variants.find((v) => v.id === row.variantId) };
+    [result, setResult] = useState(null);
+  const cfg = presentation(data.settings);
+  const rows = cart.map((r) => {
+    const p = data.products.find((p) => p.id === r.productId);
+    return { ...r, p, v: p?.variants.find((v) => v.id === r.variantId) };
   });
   const total = rows.reduce(
       (n, r) => n + Math.round((r.v?.price || 0) * 100) * r.qty,
@@ -37,157 +54,253 @@ export function Bag({
     ),
     balance = profile?.balance || 0;
   const selectedBranch = data.branches.find((b) => b.id === branch);
-  const unavailable = rows.some((r) => !r.v || r.v.stock < r.qty);
-  useEffect(() => {
-    setLink("");
-    setError("");
-  }, [cart, branch, name]);
-  async function checkout(e) {
-    e.preventDefault();
-    const action = e.nativeEvent.submitter?.value || "pdf";
-    setError("");
+  const unavailable = rows.some(
+    (r) => !r.v || r.v.stock < r.qty || !validQty(r.p, r.qty),
+  );
+  useEffect(() => setError(""), [cart, branch]);
+  async function checkout(action) {
+    if (!profile || !token) {
+      requireLogin();
+      return;
+    }
+    if (busy || unavailable || !selectedBranch || !cart.length) return;
     setBusy(action);
+    setError("");
     try {
       const body = {
-        name: (profile?.name || name).trim(),
+        name: profile.name,
         branchId: branch,
         items: cart,
         expected: { total, balance, whatsapp: selectedBranch.whatsapp },
       };
-      sessionStorage.setItem("shop-name", body.name);
       if (action === "pdf") {
-        const blob = await request("/checkout/pdf", {
+        download(
+          await request("/checkout/pdf", {
             method: "POST",
             body,
             token,
             blob: true,
           }),
-          url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "wholesale-order-3x5.pdf";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-      } else {
-        const fingerprint = JSON.stringify([profile?.id || "guest", body]);
-        let last;
-        try {
-          last = JSON.parse(sessionStorage.getItem("shop-order"));
-        } catch {}
-        const requestId =
-          last?.fingerprint === fingerprint ? last.id : crypto.randomUUID();
-        sessionStorage.setItem(
-          "shop-order",
-          JSON.stringify({ fingerprint, id: requestId }),
+          "wholesale-order-3x5.pdf",
         );
-        const result = await request("/checkout/whatsapp", {
-          method: "POST",
-          token,
-          body: { ...body, requestId },
-        });
-        setLink(result.url);
-        window.location.assign(result.url);
+        return;
       }
+      const fingerprint = JSON.stringify([profile.id, action, body]);
+      let last;
+      try {
+        last = JSON.parse(sessionStorage.getItem("shop-order"));
+      } catch {}
+      const requestId =
+        last?.fingerprint === fingerprint ? last.id : crypto.randomUUID();
+      sessionStorage.setItem(
+        "shop-order",
+        JSON.stringify({ fingerprint, id: requestId }),
+      );
+      const response = await request(
+        "/checkout/" + (action === "whatsapp" ? "whatsapp" : "order"),
+        { method: "POST", body: { ...body, requestId }, token },
+      );
+      setResult(response);
+      clear();
     } catch (e) {
       setError(e.message);
-      if (e.status === 409 || e.status === 401) await onConflict();
+      if (e.status === 401) {
+        await onConflict();
+        requireLogin();
+      } else if (e.status === 409) await onConflict();
     } finally {
       setBusy("");
     }
   }
-  return (
-    <Dialog drawer title={t("Your bag")} onClose={close}>
-      {!rows.length ? (
-        <div className="pad">
-          <div className="empty">
-            <ShoppingBag />
-            <b>{t("Your bag is empty")}</b>
-            {t("Choose a size and colour from the catalogue.")}
+  async function downloadSaved() {
+    try {
+      download(
+        await request("/me/orders/" + result.id + "/pdf", {
+          token,
+          blob: true,
+        }),
+        "order-" + result.id.slice(0, 8) + ".pdf",
+      );
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  if (result)
+    return (
+      <main className="wrap checkout-page">
+        <div className="success-card">
+          <div className="success-icon">
+            <CheckCircle2 size={36} />
           </div>
+          <h1>{t("Order request saved")}</h1>
+          <p>
+            {t(
+              "Your order is now visible to the selected branch. Stock and payment are confirmed by the branch.",
+            )}
+          </p>
+          <div className="order-reference">
+            <span>{t("Order reference")}</span>
+            <strong>#{result.id.slice(0, 8).toUpperCase()}</strong>
+          </div>
+          {result.url && (
+            <a
+              className="btn green full"
+              href={result.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <MessageCircle size={18} />
+              {t("Continue to WhatsApp")}
+            </a>
+          )}
+          {cfg.showBillPdf && (
+            <button className="btn secondary full" onClick={downloadSaved}>
+              <FileDown size={18} />
+              {t("Download bill PDF · 3 × 5 in")}
+            </button>
+          )}
+          <a className="btn full" href="#/account">
+            {t("My orders")} <ArrowRight size={17} />
+          </a>
+          <a className="textbtn" href="#/catalogue">
+            {t("Back to catalogue")}
+          </a>
+          {error && (
+            <p role="alert" className="notice">
+              {t(error)}
+            </p>
+          )}
+        </div>
+      </main>
+    );
+  return (
+    <main className="wrap checkout-page">
+      <a href="#/catalogue" className="crumb">
+        <ArrowLeft size={16} />
+        {t("Back to catalogue")}
+      </a>
+      <div className="page-heading">
+        <h1>{t("Your bag")}</h1>
+        <p>
+          {rows.length} {t("styles / variants")}
+        </p>
+      </div>
+      {!rows.length ? (
+        <div className="empty large-empty">
+          <ShoppingBag size={30} />
+          <h2>{t("Your bag is empty")}</h2>
+          <p>{t("Choose a size and colour from the catalogue.")}</p>
+          <a className="btn" href="#/catalogue">
+            {t("Shop the catalogue")} <ArrowRight size={16} />
+          </a>
         </div>
       ) : (
-        <div className="pad stack">
-          <p className="muted">
-            {rows.length}{" "}
-            {rows.length === 1 ? t("style / variant") : t("styles / variants")}
-          </p>
-          {rows.map((r) => (
-            <article className="bag-row" key={r.variantId + r.productId}>
-              {r.p && <img src={media(r.p.images[0])} alt="" />}
-              <div>
-                <h3>{r.p?.name || t("Unavailable product")}</h3>
-                <small>
-                  {r.v
-                    ? [
-                        variantText(r.p, r.v),
-                        rupees(r.v.price) + " " + t("/ piece"),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : t("Variant unavailable")}
-                </small>
-                <div className="row">
-                  <Stepper
-                    value={r.qty}
-                    max={r.v?.stock || 0}
-                    onChange={(q) => change(r, q)}
-                  />
-                  <button
-                    className="icon"
-                    aria-label={t("Remove") + " " + (r.p?.name || t("item"))}
-                    onClick={() => change(r, 0)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+        <div className="checkout-layout">
+          <section className="cart-panel">
+            <div className="panel-heading">
+              <h2>{t("Order items")}</h2>
+              <button className="textbtn" type="button" onClick={clear}>
+                {t("Clear bag")}
+              </button>
+            </div>
+            {rows.map((r) => (
+              <article className="cart-item" key={r.productId + r.variantId}>
+                {r.p ? (
+                  <img src={media(r.p.images[0])} alt="" />
+                ) : (
+                  <div className="cart-placeholder">
+                    <Package />
+                  </div>
+                )}
+                <div className="cart-item-info">
+                  <a href={"#/product/" + r.productId}>
+                    <h3>{r.p?.name || t("Unavailable product")}</h3>
+                  </a>
+                  <p>
+                    {r.v ? variantText(r.p, r.v) : t("Variant unavailable")}
+                  </p>
+                  <small>
+                    {r.v ? rupees(r.v.price) + " " + t("/ piece") : ""}
+                  </small>
+                  <div className="cart-item-controls">
+                    <div className="stepper">
+                      <button
+                        type="button"
+                        aria-label={t("Decrease Quantity")}
+                        disabled={!r.p || r.qty - stepQty(r.p) < minQty(r.p)}
+                        onClick={() => change(r, r.qty - stepQty(r.p))}
+                      >
+                        −
+                      </button>
+                      <span>{r.qty}</span>
+                      <button
+                        type="button"
+                        aria-label={t("Increase Quantity")}
+                        disabled={
+                          !r.v ||
+                          r.qty + stepQty(r.p) > Math.min(r.v.stock, 10000)
+                        }
+                        onClick={() => change(r, r.qty + stepQty(r.p))}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label={t("Remove") + " " + (r.p?.name || t("item"))}
+                      onClick={() => change(r, 0)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
+                <strong className="cart-amount">
+                  {rupees((r.v?.price || 0) * r.qty)}
+                </strong>
+              </article>
+            ))}
+          </section>
+          <aside className="summary-panel">
+            <h2>{t("Order summary")}</h2>
+            <div className="summary-account">
+              <UserRound size={19} />
+              <div>
+                <b>{profile ? profile.name : t("Sign in to order")}</b>
+                <small>
+                  {profile
+                    ? profile.email
+                    : t("Your cart will be saved while you sign in.")}
+                </small>
               </div>
-              <b>{rupees((r.v?.price || 0) * r.qty)}</b>
-            </article>
-          ))}
-          <form onSubmit={checkout} className="stack checkout-form">
-            <label className="field">
-              {t("Customer name")}
-              <input
-                required
-                maxLength="120"
-                value={profile?.name || name}
-                readOnly={!!profile}
-                onChange={(e) => setName(e.target.value)}
-                autoComplete="name"
-              />
-            </label>
+              {!profile && (
+                <button className="textbtn" onClick={requireLogin}>
+                  {t("Sign in")}
+                </button>
+              )}
+            </div>
             <label className="field">
               {t("Order branch")}
               <select
                 aria-label={t("Order branch")}
                 value={branch}
-                required
                 onChange={(e) => setBranch(e.target.value)}
               >
                 {data.branches.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name} · +{b.whatsapp}
+                    {b.name}
                   </option>
                 ))}
               </select>
             </label>
-            {data.branches.find((b) => b.id === branch) && (
-              <p className="checkout-branch-note">
-                {t(
-                  "Your order will open a WhatsApp conversation with the selected branch.",
-                )}
-              </p>
-            )}
             <div className="totals">
               <div>
                 <span>{t("Bill total")}</span>
-                {rupees(total / 100)}
+                <b>{rupees(total / 100)}</b>
               </div>
               <div>
                 <span>{t("Old balance")}</span>
-                {rupees(balance / 100)}
+                <b>{profile ? rupees(balance / 100) : "—"}</b>
               </div>
               <div>
                 <strong>{t("Net payable")}</strong>
@@ -206,73 +319,103 @@ export function Bag({
                 {t(error)}
               </p>
             )}
-            <button
-              className="btn green full"
-              value="whatsapp"
-              disabled={
-                !!busy ||
-                unavailable ||
-                !selectedBranch ||
-                (!!token && !profile)
-              }
-            >
-              <MessageCircle size={18} />
-              {busy === "whatsapp"
-                ? t("Preparing order…")
-                : t("Confirm on WhatsApp")}
-            </button>
-            <button
-              className="btn teal full"
-              value="pdf"
-              disabled={
-                !!busy ||
-                unavailable ||
-                !selectedBranch ||
-                (!!token && !profile)
-              }
-            >
-              <FileDown size={17} />
-              {busy === "pdf"
-                ? t("Preparing PDF…")
-                : t("Download bill PDF · 3 × 5 in")}
-            </button>
-            {link && (
-              <a href={link} className="textbtn">
-                {t("Open WhatsApp again")}
-                <ArrowUpRight size={15} />
-              </a>
+            {!profile ? (
+              <button className="btn full" onClick={requireLogin}>
+                {t("Sign in to order")}
+                <ArrowRight size={18} />
+              </button>
+            ) : (
+              <>
+                {(cfg.orderMode === "whatsapp" || cfg.orderMode === "both") && (
+                  <button
+                    className="btn green full"
+                    onClick={() => checkout("whatsapp")}
+                    disabled={!!busy || unavailable || !selectedBranch}
+                  >
+                    <MessageCircle size={18} />
+                    {busy === "whatsapp"
+                      ? t("Preparing order…")
+                      : t("Confirm on WhatsApp")}
+                  </button>
+                )}
+                {(cfg.orderMode === "website" || cfg.orderMode === "both") && (
+                  <button
+                    className="btn full"
+                    onClick={() => checkout("website")}
+                    disabled={!!busy || unavailable || !selectedBranch}
+                  >
+                    <ShoppingBag size={18} />
+                    {busy === "website"
+                      ? t("Preparing order…")
+                      : t("Place order")}
+                  </button>
+                )}
+                {cfg.showBillPdf && (
+                  <button
+                    className="btn secondary full"
+                    onClick={() => checkout("pdf")}
+                    disabled={!!busy || unavailable || !selectedBranch}
+                  >
+                    <FileDown size={18} />
+                    {busy === "pdf"
+                      ? t("Preparing PDF…")
+                      : t("Download bill PDF · 3 × 5 in")}
+                  </button>
+                )}
+              </>
             )}
-            <button type="button" className="textbtn" onClick={clear}>
-              {t("Clear bag")}
-            </button>
-          </form>
+            <p className="summary-note">
+              <ShieldCheck size={18} />
+              {t(
+                "No online payment. Your branch will confirm availability and payment.",
+              )}
+            </p>
+          </aside>
         </div>
       )}
-    </Dialog>
+    </main>
   );
 }
 export function Account({
-  close,
+  mode = "login",
   profile,
   token,
   onLogin,
   onLogout,
   selectedBranch,
+  reorder,
+  config,
+  returning,
 }) {
-  const [mode, setMode] = useState("login"),
-    [error, setError] = useState(""),
+  const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [orders, setOrders] = useState([]);
+    [orders, setOrders] = useState([]),
+    [showPassword, setShowPassword] = useState(false),
+    [loading, setLoading] = useState(false);
+  async function load() {
+    if (!profile) return;
+    setLoading(true);
+    try {
+      setOrders(await request("/me/orders", { token }));
+      setError("");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
   useEffect(() => {
-    if (profile)
-      request("/me/orders", { token })
-        .then(setOrders)
-        .catch((e) => setError(e.message));
-  }, [profile, token]);
+    load();
+    if (!profile) return;
+    const id = setInterval(() => {
+      if (!document.hidden) load();
+    }, 30000);
+    return () => clearInterval(id);
+  }, [profile?.id, token]);
   async function submit(e) {
     e.preventDefault();
-    setError("");
     setBusy(true);
+    setError("");
     try {
       const result = await request("/auth/" + mode, {
         method: "POST",
@@ -285,111 +428,280 @@ export function Account({
       setBusy(false);
     }
   }
-  return (
-    <Dialog
-      title={
-        profile
-          ? t("Your account")
-          : mode === "login"
-            ? t("Customer sign in")
-            : t("Create an account")
-      }
-      onClose={close}
-    >
-      <div className="pad stack">
-        {error && <p className="notice">{t(error)}</p>}
-        {profile ? (
-          <>
-            <p>
-              <b>{profile.name}</b>
-              <br />
-              {profile.email}
-            </p>
-            <h3>{t("My orders")}</h3>
-            {orders.length ? (
+  async function bill(o) {
+    try {
+      download(
+        await request("/me/orders/" + o.id + "/pdf", { token, blob: true }),
+        "order-" + o.id.slice(0, 8) + ".pdf",
+      );
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  async function resend(o) {
+    try {
+      const result = await request("/me/orders/" + o.id + "/whatsapp", {
+        token,
+      });
+      window.location.assign(result.url);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  if (profile)
+    return (
+      <main className="wrap account-page">
+        <div className="page-heading">
+          <h1>{t("Your account")}</h1>
+          <p>{t("My orders")}</p>
+        </div>
+        <div className="account-layout">
+          <aside className="account-card">
+            <div className="account-avatar">
+              {profile.name.slice(0, 1).toUpperCase()}
+            </div>
+            <h2>{profile.name}</h2>
+            <p>{profile.email}</p>
+            {profile.company && <p>{profile.company}</p>}
+            {profile.phone && <p>{profile.phone}</p>}
+            <div className="account-balance">
+              <span>{t("Old balance")}</span>
+              <strong>{rupees(profile.balance / 100)}</strong>
+            </div>
+            <button className="btn secondary full" onClick={onLogout}>
+              {t("Sign out")}
+            </button>
+          </aside>
+          <section className="order-history">
+            <div className="panel-heading">
+              <h2>{t("My orders")}</h2>
+              <button className="icon" aria-label={t("Refresh")} onClick={load}>
+                <RefreshCw size={17} />
+              </button>
+            </div>
+            {error && (
+              <p role="alert" className="notice">
+                {t(error)}
+              </p>
+            )}
+            {loading ? (
+              <p className="empty">{t("Loading the catalogue…")}</p>
+            ) : orders.length ? (
               orders.map((o) => (
-                <article className="order-line" key={o.id}>
-                  <strong>
-                    {o.bill.branch.name} · {rupees(o.bill.payable / 100)}
-                  </strong>
-                  <p>
-                    {o.bill.stamp} · {t(o.status)}
-                  </p>
+                <article className="history-card" key={o.id}>
+                  <div className="history-head">
+                    <div>
+                      <strong>#{o.id.slice(0, 8).toUpperCase()}</strong>
+                      <p>
+                        {o.bill.stamp} · {o.bill.branch.name}
+                      </p>
+                    </div>
+                    <span className={"status-tag " + o.status.toLowerCase()}>
+                      {t(o.status)}
+                    </span>
+                  </div>
+                  {o.status === "Ready for pickup" && (
+                    <p className="pickup-message">
+                      <CheckCircle2 size={18} />
+                      {t(
+                        "Your order is ready for pickup. Visit your selected branch.",
+                      )}
+                    </p>
+                  )}
+                  <div className="history-lines">
+                    {o.bill.lines.map((l, i) => (
+                      <div key={i}>
+                        <span>
+                          {l.name} · {l.qty} × {rupees(l.rate / 100)}
+                        </span>
+                        <b>{rupees(l.total / 100)}</b>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="history-footer">
+                    <b>
+                      {t("Net payable")} {rupees(o.bill.payable / 100)}
+                    </b>
+                    <div className="row">
+                      {config.showBillPdf && (
+                        <button
+                          className="btn secondary"
+                          onClick={() => bill(o)}
+                        >
+                          <FileDown size={15} />
+                          PDF
+                        </button>
+                      )}
+                      <button
+                        className="btn secondary"
+                        onClick={() => reorder(o.bill.lines)}
+                      >
+                        {t("Reorder")}
+                      </button>
+                      {o.channel !== "website" &&
+                        ["Requested", "Confirmed", "Ready for pickup"].includes(
+                          o.status,
+                        ) && (
+                          <button
+                            className="btn green"
+                            onClick={() => resend(o)}
+                          >
+                            WhatsApp
+                          </button>
+                        )}
+                    </div>
+                  </div>
                 </article>
               ))
             ) : (
-              <p className="muted">
-                {t("Your WhatsApp order requests will appear here.")}
-              </p>
+              <div className="empty large-empty">
+                <Package size={28} />
+                <p>{t("Your WhatsApp order requests will appear here.")}</p>
+                <a className="btn" href="#/catalogue">
+                  {t("Shop the catalogue")}
+                </a>
+              </div>
             )}
-            <button className="btn secondary" onClick={onLogout}>
-              {t("Sign out")}
-            </button>
-          </>
-        ) : (
-          <form className="stack" onSubmit={submit}>
-            {mode === "register" && (
+          </section>
+        </div>
+      </main>
+    );
+  return (
+    <main className="wrap auth-page">
+      <div className="auth-intro">
+        <div className="auth-benefits">
+          <ShieldCheck size={32} />
+          <h2>{t("Your wholesale account")}</h2>
+          <p>
+            {t(
+              "Sign in to place orders, view bills and reorder your favourites.",
+            )}
+          </p>
+          <div>
+            <CheckCircle2 size={18} />
+            {t("Order history")}
+          </div>
+          <div>
+            <CheckCircle2 size={18} />
+            {t("Secure account")}
+          </div>
+          <div>
+            <CheckCircle2 size={18} />
+            {t("Fast repeat ordering")}
+          </div>
+        </div>
+      </div>
+      <div className="auth-form">
+        <div className="auth-tabs">
+          <a href="#/login" className={mode === "login" ? "active" : ""}>
+            {t("Sign in")}
+          </a>
+          <a href="#/register" className={mode === "register" ? "active" : ""}>
+            {t("Create account")}
+          </a>
+        </div>
+        <h1>
+          {mode === "register" ? t("Create an account") : t("Customer sign in")}
+        </h1>
+        <p>
+          {returning
+            ? t("Sign in to continue your order.")
+            : t("Your wholesale account")}
+        </p>
+        {error && (
+          <p className="notice" role="alert">
+            {t(error)}
+          </p>
+        )}
+        <form className="stack" onSubmit={submit}>
+          {mode === "register" && (
+            <>
               <label className="field">
                 {t("Your name")}
                 <input
-                  required
                   name="name"
-                  maxLength="120"
+                  required
+                  maxLength={120}
                   autoComplete="name"
                 />
               </label>
-            )}
-            <label className="field">
-              {t("Email")}
-              <input name="email" type="email" required autoComplete="email" />
-            </label>
-            <label className="field">
-              {t("Password")}
+              <label className="field">
+                {t("Company (optional)")}
+                <input
+                  name="company"
+                  maxLength={120}
+                  autoComplete="organization"
+                />
+              </label>
+              <label className="field">
+                {t("Phone (optional)")}
+                <input
+                  name="phone"
+                  type="tel"
+                  maxLength={25}
+                  autoComplete="tel"
+                />
+              </label>
+            </>
+          )}
+          <label className="field">
+            {t("Email")}
+            <input name="email" type="email" required autoComplete="email" />
+          </label>
+          <label className="field">
+            {t("Password")}
+            <div className="password-field">
               <input
                 name="password"
-                type="password"
                 required
-                minLength="8"
+                minLength={8}
+                maxLength={160}
+                type={showPassword ? "text" : "password"}
                 autoComplete={
                   mode === "login" ? "current-password" : "new-password"
                 }
               />
-            </label>
-            <button className="btn" disabled={busy}>
-              {mode === "login" ? t("Sign in") : t("Create account")}
-            </button>
-            {mode === "login" && selectedBranch && (
-              <a
-                className="textbtn"
-                href={
-                  "https://wa.me/" +
-                  selectedBranch.whatsapp +
-                  "?text=" +
-                  encodeURIComponent(
-                    t("Contact your branch for account recovery."),
-                  )
-                }
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                className="icon"
+                aria-label={t(showPassword ? "Hide password" : "Show password")}
+                onClick={() => setShowPassword(!showPassword)}
               >
-                {t("Forgot password?")}
-              </a>
-            )}
-            <button
-              type="button"
-              className="textbtn"
-              onClick={() => {
-                setMode(mode === "login" ? "register" : "login");
-                setError("");
-              }}
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </label>
+          {mode === "login" && selectedBranch && (
+            <a
+              className="textbtn recovery"
+              href={
+                "https://wa.me/" +
+                selectedBranch.whatsapp +
+                "?text=" +
+                encodeURIComponent(
+                  t("Contact your branch for account recovery."),
+                )
+              }
+              target="_blank"
+              rel="noreferrer"
             >
-              {mode === "login"
-                ? t("New customer? Create an account")
-                : t("Already registered? Sign in")}
-            </button>
-          </form>
-        )}
+              {t("Forgot password?")}
+            </a>
+          )}
+          <button className="btn full" disabled={busy}>
+            {busy
+              ? t("Please wait…")
+              : mode === "login"
+                ? t("Sign in")
+                : t("Create account")}
+            <ArrowRight size={18} />
+          </button>
+        </form>
+        <a className="textbtn" href="#/catalogue">
+          <ArrowLeft size={15} />
+          {t("Back to catalogue")}
+        </a>
       </div>
-    </Dialog>
+    </main>
   );
 }

@@ -1,3 +1,4 @@
+import { presentation, minQty, stepQty, validQty } from "./presentation";
 import { t, local } from "./i18n";
 import React, { useState } from "react";
 import {
@@ -17,23 +18,31 @@ import {
 import { media, rupees, Stepper } from "./core";
 import { fieldsFor, optionValue, variantText } from "./product-options";
 export const prodUrl = (id) => "#/product/" + encodeURIComponent(id);
-export const inStock = (p) => p.variants.some((v) => v.stock > 0);
+export const inStock = (p) => p.variants.some((v) => v.stock >= minQty(p));
 export const rate = (p) => Math.min(...p.variants.map((v) => v.price));
-export function ProductCard({ p, categories, saved, toggle }) {
+export function ProductCard({
+  p,
+  categories,
+  saved,
+  toggle,
+  showWishlist = true,
+}) {
   return (
     <article className="card">
       <div className="card-pic">
         <a href={prodUrl(p.id)} aria-label={t("View") + " " + p.name}>
           <img src={media(p.images[0])} alt={p.name} loading="lazy" />
         </a>
-        <button
-          className={"save " + (saved ? "saved" : "")}
-          aria-label={t(saved ? "Unsave" : "Save") + " " + p.name}
-          aria-pressed={saved}
-          onClick={() => toggle(p.id)}
-        >
-          <Heart size={17} fill={saved ? "currentColor" : "none"} />
-        </button>
+        {showWishlist && (
+          <button
+            className={"save " + (saved ? "saved" : "")}
+            aria-label={t(saved ? "Unsave" : "Save") + " " + p.name}
+            aria-pressed={saved}
+            onClick={() => toggle(p.id)}
+          >
+            <Heart size={17} fill={saved ? "currentColor" : "none"} />
+          </button>
+        )}
         {!inStock(p) && <span className="sold">{t("Sold out")}</span>}
       </div>
       <div className="card-foot">
@@ -47,11 +56,11 @@ export function ProductCard({ p, categories, saved, toggle }) {
           </p>
         </div>
         <a
-          className="roundlink"
+          className="card-cta"
           href={prodUrl(p.id)}
           aria-label={t("Choose options for") + " " + p.name}
         >
-          <ArrowUpRight size={17} />
+          {t("Choose options")} <ArrowRight size={15} />
         </a>
       </div>
     </article>
@@ -225,6 +234,7 @@ export function Catalogue({
                 categories: data.categories,
                 saved: saved.includes(p.id),
                 toggle,
+                showWishlist: presentation(data.settings).showWishlist,
               }}
             />
           ))}
@@ -243,15 +253,15 @@ export function Catalogue({
   );
 }
 export function Product({ p, data, saved, toggle, onAdd }) {
-  const first = p.variants.find((v) => v.stock) || p.variants[0];
+  const first = p.variants.find((v) => v.stock >= minQty(p)) || p.variants[0];
   const [vid, setVid] = useState(first.id),
     [pic, setPic] = useState(0),
-    [qty, setQty] = useState(1);
+    [qty, setQty] = useState(minQty(p));
   const v = p.variants.find((v) => v.id === vid) || first,
     c = data.categories.find((c) => c.id === p.categoryId);
   function select(v) {
     setVid(v.id);
-    setQty(1);
+    setQty(minQty(p));
   }
   const fields = fieldsFor(p);
   function choices(index) {
@@ -357,31 +367,53 @@ export function Product({ p, data, saved, toggle, onAdd }) {
                 ? v.stock + " " + t("pieces available")
                 : t("Out of stock")}
             </p>
-            <div className="row">
-              <Stepper
-                value={qty}
-                max={Math.min(v.stock, 10000)}
-                onChange={setQty}
-              />
+            {(minQty(p) > 1 || stepQty(p) > 1) && (
+              <p className="muted">
+                {t("Minimum quantity")}: {minQty(p)} · {t("Pack increment")}:{" "}
+                {stepQty(p)}
+              </p>
+            )}
+            <div className="row purchase-actions">
+              <div className="stepper">
+                <button
+                  type="button"
+                  aria-label={t("Decrease Quantity")}
+                  disabled={qty - stepQty(p) < minQty(p)}
+                  onClick={() => setQty(qty - stepQty(p))}
+                >
+                  −
+                </button>
+                <span>{qty}</span>
+                <button
+                  type="button"
+                  aria-label={t("Increase Quantity")}
+                  disabled={qty + stepQty(p) > Math.min(v.stock, 10000)}
+                  onClick={() => setQty(qty + stepQty(p))}
+                >
+                  +
+                </button>
+              </div>
               <button
                 className="btn"
-                disabled={!v.stock || qty > v.stock}
+                disabled={!validQty(p, qty) || qty > v.stock}
                 onClick={() => onAdd(p, v, qty)}
               >
                 {t("Add to bag")}
                 <Plus size={16} />
               </button>
-              <button
-                className="icon"
-                aria-label={t("Save style")}
-                aria-pressed={saved.includes(p.id)}
-                onClick={() => toggle(p.id)}
-              >
-                <Heart
-                  size={20}
-                  fill={saved.includes(p.id) ? "currentColor" : "none"}
-                />
-              </button>
+              {presentation(data.settings).showWishlist && (
+                <button
+                  className="icon"
+                  aria-label={t("Save style")}
+                  aria-pressed={saved.includes(p.id)}
+                  onClick={() => toggle(p.id)}
+                >
+                  <Heart
+                    size={20}
+                    fill={saved.includes(p.id) ? "currentColor" : "none"}
+                  />
+                </button>
+              )}
             </div>
           </div>
           <hr />
@@ -454,6 +486,7 @@ export function Product({ p, data, saved, toggle, onAdd }) {
                 categories={data.categories}
                 saved={saved.includes(x.id)}
                 toggle={toggle}
+                showWishlist={presentation(data.settings).showWishlist}
               />
             ))}
           </div>

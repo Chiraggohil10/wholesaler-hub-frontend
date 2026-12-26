@@ -1,9 +1,6 @@
-import { t, setDisplayLanguage, displayCatalogue } from "./i18n";
-import { ContentPage, HomeContent, PriceList } from "./Content";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowRight,
   MapPin,
   Search,
   Heart,
@@ -12,43 +9,58 @@ import {
   Grid2X2,
   House,
   Menu,
+  X,
+  ArrowRight,
+  Phone,
+  ChevronDown,
 } from "lucide-react";
-import { read, request, Dialog, media } from "./core";
-import { Hero, Catalogue, Product, Studio, Branches } from "./Shop";
+import { read, request, media, Dialog } from "./core";
+import { t, setDisplayLanguage, displayCatalogue } from "./i18n";
+import { presentation, applyTheme, validQty } from "./presentation";
+import { Hero, Catalogue, Product, Branches } from "./Shop";
+import { ContentPage, HomeContent, PriceList } from "./Content";
 import { Bag, Account } from "./Checkout";
 import "./base.css";
 import "./shop.css";
+import "./design.css";
 function useSaved(key, initial) {
-  const [v, set] = useState(() => read(key, initial));
-  useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(v));
-  }, [v, key]);
-  return [v, set];
+  const [value, set] = useState(() => read(key, initial));
+  useEffect(
+    () => localStorage.setItem(key, JSON.stringify(value)),
+    [key, value],
+  );
+  return [value, set];
 }
 const routeNow = () => location.hash.slice(1) || "/";
 function App() {
   const [route, setRoute] = useState(routeNow),
-    [rawData, setData] = useState(null),
+    [raw, setRaw] = useState(null),
     [error, setError] = useState(""),
-    [modal, setModal] = useState(""),
     [query, setQuery] = useState(""),
+    [menu, setMenu] = useState(false),
     [toast, setToast] = useState("");
-  const [lang, setLang] = useSaved("apexa-language", "gu");
-  setDisplayLanguage(lang);
-  const data = React.useMemo(
-    () => (rawData ? displayCatalogue(rawData) : null),
-    [rawData, lang],
-  );
-  const [cart, setCart] = useSaved("apexa-bag", []),
+  const [lang, setLang] = useSaved("apexa-language", null),
+    [cart, setCart] = useSaved("apexa-bag", []),
     [saved, setSaved] = useSaved("apexa-saved", []),
     [preferred, setBranch] = useSaved("apexa-branch", "");
   const [token, setToken] = useState(
       () => sessionStorage.getItem("shop-token") || "",
     ),
-    [profile, setProfile] = useState(null);
+    [profile, setProfile] = useState(null),
+    [authReturn, setAuthReturn] = useState(
+      () => sessionStorage.getItem("shop-return") || "/account",
+    );
+  const cfg = presentation(raw?.settings),
+    chosenLang = lang || cfg.defaultLanguage;
+  setDisplayLanguage(chosenLang);
+  if (raw) applyTheme(raw.settings);
+  const data = useMemo(
+    () => (raw ? displayCatalogue(raw) : null),
+    [raw, chosenLang],
+  );
   async function refresh() {
     try {
-      setData(await request("/catalog"));
+      setRaw(await request("/catalog"));
       setError("");
     } catch (e) {
       setError(e.message);
@@ -69,7 +81,7 @@ function App() {
   useEffect(() => {
     const fn = () => {
       setRoute(routeNow());
-      setModal("");
+      setMenu(false);
       window.scrollTo({ top: 0, behavior: "instant" });
     };
     window.addEventListener("hashchange", fn);
@@ -79,6 +91,8 @@ function App() {
     if (!token) return;
     try {
       const result = await request("/auth/me", { token });
+      if (!result.customer)
+        throw Object.assign(new Error("Please sign in."), { status: 401 });
       setProfile(result.customer);
     } catch (e) {
       if (e.status === 401) {
@@ -90,44 +104,73 @@ function App() {
   }
   useEffect(() => {
     refreshProfile();
-  }, [token]);
-  useEffect(() => {
-    if (modal === "bag" || modal === "account") refreshProfile();
-  }, [modal]);
+  }, [token, route]);
   useEffect(() => {
     if (toast) {
-      const t = setTimeout(() => setToast(""), 2500);
-      return () => clearTimeout(t);
+      const id = setTimeout(() => setToast(""), 2800);
+      return () => clearTimeout(id);
     }
   }, [toast]);
   useEffect(() => {
     if (data)
       document.title =
+        data.settings.name +
+        " · " +
         (route.startsWith("/product/")
-          ? (data.products.find((p) => "/product/" + p.id === route)?.name ||
-              t("Product")) + " · "
-          : "") + data.settings.name;
+          ? data.products.find((p) => "/product/" + p.id === route)?.name ||
+            t("Product")
+          : data.settings.catalogueLabel);
   }, [route, data]);
+  const go = (path) => {
+    setMenu(false);
+    if (route !== path) location.hash = path;
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const requireLogin = (path) => {
+    setAuthReturn(path);
+    sessionStorage.setItem("shop-return", path);
+    go("/login");
+  };
+  const login = (r) => {
+    sessionStorage.setItem("shop-token", r.token);
+    setToken(r.token);
+    setProfile(r.customer);
+    sessionStorage.removeItem("shop-return");
+    go(authReturn || "/account");
+    setAuthReturn("/account");
+  };
+  async function logout() {
+    try {
+      await request("/auth/logout", { method: "POST", token });
+    } finally {
+      sessionStorage.removeItem("shop-token");
+      setToken("");
+      setProfile(null);
+      go("/login");
+    }
+  }
   if (!data)
     return (
       <main className="loading">
-        <h1>{t("Wholesale studio")}</h1>
-        {error ? (
-          <>
-            <p>{t(error)}</p>
+        <div className="loading-card">
+          <div className="loading-mark">
+            <ShoppingBag />
+          </div>
+          <h1>{t("Wholesale studio")}</h1>
+          <p>{error ? t(error) : t("Loading the catalogue…")}</p>
+          {error && (
             <button className="btn" onClick={refresh}>
               {t("Retry connection")}
             </button>
-          </>
-        ) : (
-          <p>{t("Loading the catalogue…")}</p>
-        )}
+          )}
+        </div>
       </main>
     );
   const s = data.settings,
     branch = data.branches.some((b) => b.id === preferred)
       ? preferred
-      : data.branches[0]?.id || "";
+      : data.branches[0]?.id || "",
+    selectedBranch = data.branches.find((b) => b.id === branch);
   const toggle = (id) =>
     setSaved((old) =>
       old.includes(id) ? old.filter((x) => x !== id) : [...old, id],
@@ -145,168 +188,213 @@ function App() {
   function add(p, v, qty) {
     const old = cart.find((r) => r.productId === p.id && r.variantId === v.id),
       sum = (old?.qty || 0) + qty;
-    if (sum > Math.min(v.stock, 10000)) {
-      setToast("Requested quantity exceeds available stock.");
+    if (!validQty(p, sum) || sum > Math.min(v.stock, 10000)) {
+      setToast("Quantity does not match the minimum or pack size.");
       return;
     }
     if (old) change(old, sum);
-    else setCart([...cart, { productId: p.id, variantId: v.id, qty }]);
+    else
+      setCart((old) => [
+        ...old,
+        { productId: p.id, variantId: v.id, qty: sum },
+      ]);
     setToast("Added to your bag");
   }
-  const go = (path) => {
-    setModal("");
-    if (route !== path) location.hash = path;
-    else window.scrollTo({ top: 0, behavior: "smooth" });
-  };
   const nav = [
     ["/catalogue", s.catalogueLabel],
-    ["/studio", s.studioLabel],
-    ["/branches", s.branchesLabel],
+    ...(s.sections.length ? [["/studio", s.studioLabel]] : []),
+    ...(data.branches.length ? [["/branches", s.branchesLabel]] : []),
   ];
-  const selectedBranch = data.branches.find((b) => b.id === branch);
   const sectionNav = s.sections
-    .filter((x) =>
-      [
-        "manufacturing",
-        "range",
-        "seller-services",
-        "sell-online",
-        "social",
-      ].includes(x.key),
+    .filter(
+      (x) =>
+        x.showInNav ??
+        [
+          "manufacturing",
+          "range",
+          "seller-services",
+          "sell-online",
+          "social",
+        ].includes(x.key),
     )
     .map((x) => ["/section/" + x.key, x.title]);
-  const bagCount = cart.reduce((n, r) => n + r.qty, 0);
-  const merchant = (
+  const bagCount = cart.reduce((n, r) => n + r.qty, 0),
+    product =
+      route.startsWith("/product/") &&
+      data.products.find((x) => "/product/" + x.id === route);
+  const brand = (
     <a className="brand" href="#/">
-      <img src={s.logo ? media(s.logo) : "/mark.svg"} alt="" />
+      {s.logo ? (
+        <img src={media(s.logo)} alt="" />
+      ) : (
+        <span className="brand-mark">
+          {s.name.trim().slice(0, 1).toUpperCase()}
+        </span>
+      )}
       <span>
         <strong>{s.name}</strong>
         <small>{s.tagline}</small>
       </span>
     </a>
   );
-  const product =
-    route.startsWith("/product/") &&
-    data.products.find((x) => "/product/" + x.id === route);
+  function reorder(items) {
+    const lines = items
+      .filter((r) =>
+        data.products.some(
+          (p) =>
+            p.id === r.productId &&
+            p.variants.some((v) => v.id === r.variantId && v.stock >= r.qty) &&
+            validQty(p, r.qty),
+        ),
+      )
+      .map((r) => ({
+        productId: r.productId,
+        variantId: r.variantId,
+        qty: r.qty,
+      }));
+    if (!lines.length) {
+      setToast("No matching products");
+      return;
+    }
+    setCart(lines);
+    if (lines.length !== items.length)
+      setToast("Some items are no longer available.");
+    go("/cart");
+  }
   return (
     <>
-      <div className="ribbon">
-        <div className="wrap">
-          <span>
-            <i /> {s.announcement}
-          </span>
-          <a href="#/branches">
-            <MapPin size={12} />
-            {s.location}
-          </a>
-          <label className="lang-switch">
-            <span>{t("Language")}</span>
-            <select
-              aria-label={t("Language")}
-              value={lang}
-              onChange={(e) => setLang(e.target.value)}
-            >
-              <option value="gu">ગુજરાતી</option>
-              <option value="en">English</option>
-              <option value="hi">हिन्दी</option>
-            </select>
-          </label>
+      <header className="site-header">
+        <div className="utility">
+          <div className="wrap utility-inner">
+            <span>{cfg.showAnnouncement ? s.announcement : s.location}</span>
+            <div className="utility-actions">
+              {selectedBranch && (
+                <a href={"tel:+" + selectedBranch.whatsapp}>
+                  <Phone size={13} />
+                  <span>{t("Call branch")}</span>
+                </a>
+              )}
+              <label className="lang-switch">
+                <select
+                  aria-label={t("Language")}
+                  value={chosenLang}
+                  onChange={(e) => setLang(e.target.value)}
+                >
+                  <option value="gu">ગુજરાતી</option>
+                  <option value="en">English</option>
+                  <option value="hi">हिन्दी</option>
+                </select>
+              </label>
+            </div>
+          </div>
         </div>
-      </div>
-      <header className="mast">
-        <div className="wrap mast-inner">
-          {merchant}
-          <nav>
+        <div className="wrap header-main">
+          {brand}
+          <form
+            className="global-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              go("/catalogue");
+            }}
+          >
+            <Search size={19} />
+            <input
+              aria-label={t("Search catalogue")}
+              placeholder={t("Search products")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button
+              className="search-submit"
+              type="submit"
+              aria-label={t("Search catalogue")}
+            >
+              <ArrowRight size={18} />
+            </button>
+          </form>
+          <div className="header-actions">
+            {cfg.showWishlist && (
+              <a
+                className="header-action desktop-action"
+                href="#/wishlist"
+                aria-label={t("Wishlist")}
+              >
+                <Heart size={21} />
+                <span>{t("Saved")}</span>
+              </a>
+            )}
+            <a
+              className="header-action desktop-action"
+              href={profile ? "#/account" : "#/login"}
+              aria-label={t("Customer account")}
+            >
+              <UserRound size={21} />
+              <span>{profile ? t("Account") : t("Sign in")}</span>
+            </a>
+            <a
+              className="header-cart"
+              href="#/cart"
+              aria-label={t("Open bag") + ", " + bagCount}
+            >
+              <ShoppingBag size={21} />
+              <span>{t("Bag")}</span>
+              <b>{bagCount}</b>
+            </a>
+            <button
+              className="mobile-toggle icon"
+              onClick={() => setMenu(true)}
+              aria-label={t("Menu")}
+            >
+              <Menu size={23} />
+            </button>
+          </div>
+        </div>
+        <div className="nav-divider">
+          <nav className="wrap primary-nav">
+            <a className={route === "/" ? "active" : ""} href="#/">
+              {t("Home")}
+            </a>
             {nav.map(([url, label]) => (
               <a
                 key={url}
-                className={route === url ? "current" : ""}
                 href={"#" + url}
+                className={route.startsWith(url) ? "active" : ""}
               >
                 {label}
               </a>
             ))}
+            {sectionNav.map(([url, label]) => (
+              <a
+                key={url}
+                href={"#" + url}
+                className={route === url ? "active" : ""}
+              >
+                {label}
+              </a>
+            ))}
+            {cfg.showBranchBar && selectedBranch && (
+              <label className="header-branch">
+                <MapPin size={15} />
+                <select
+                  aria-label={t("Choose branch")}
+                  value={branch}
+                  onChange={(e) => setBranch(e.target.value)}
+                >
+                  {data.branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={13} />
+              </label>
+            )}
           </nav>
-          <div className="row actions">
-            <button
-              className="icon"
-              aria-label={t("Search catalogue")}
-              onClick={() => setModal("search")}
-            >
-              <Search size={20} />
-            </button>
-            <button
-              className="icon optional"
-              aria-label={t("Wishlist")}
-              onClick={() => go("/wishlist")}
-            >
-              <Heart size={20} />
-            </button>
-            <button
-              className="icon optional"
-              aria-label={t("Customer account")}
-              onClick={() => setModal("account")}
-            >
-              <UserRound size={20} />
-            </button>
-            <button
-              className="bag-button"
-              aria-label={t("Open bag") + ", " + bagCount + " " + t("items")}
-              onClick={() => setModal("bag")}
-            >
-              <ShoppingBag size={17} />
-              <span>{t("Bag")}</span>
-              <b>{bagCount}</b>
-            </button>
-            <button
-              className="icon mobile-menu"
-              aria-label={t("Menu")}
-              onClick={() => setModal("menu")}
-            >
-              <Menu size={21} />
-            </button>
-          </div>
         </div>
       </header>
-      <div className="wrap branch-toolbar">
-        <label>
-          <MapPin size={16} />
-          <span>{t("Order branch")}</span>
-          <select
-            aria-label={t("Choose branch")}
-            value={branch}
-            onChange={(e) => setBranch(e.target.value)}
-          >
-            {data.branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {selectedBranch && (
-          <a className="textbtn" href={"tel:+" + selectedBranch.whatsapp}>
-            {t("Call branch")} · +{selectedBranch.whatsapp}
-          </a>
-        )}
-      </div>
-      <nav className="wrap category-nav" aria-label={t("Catalogue")}>
-        <a href="#/">{t("Home")}</a>
-        {data.categories.map((c) => (
-          <a key={c.id} href={"#/catalogue/" + c.id}>
-            {c.name}
-          </a>
-        ))}
-        <a href="#/catalogue/out">{t("Out of stock")}</a>
-        {sectionNav.map(([url, label]) => (
-          <a key={url} href={"#" + url}>
-            {label}
-          </a>
-        ))}
-      </nav>
       {error && (
         <p className="wrap notice">
-          {t("Catalogue update failed.")}
+          {t("Catalogue update failed.")}{" "}
           <button onClick={refresh}>{t("Retry")}</button>
         </p>
       )}
@@ -314,37 +402,70 @@ function App() {
       route.startsWith("/catalogue") ||
       route === "/wishlist" ? (
         <main>
-          {route === "/" && <Hero s={s} />}
+          {route === "/" && cfg.showHero && <Hero s={s} />}
+          {route === "/" && (
+            <section className="wrap category-strip">
+              <div className="category-strip-head">
+                <h2>{t("Shop by category")}</h2>
+                <a className="textbtn" href="#/catalogue">
+                  {t("View all")} <ArrowRight size={15} />
+                </a>
+              </div>
+              <div className="category-tiles">
+                {data.categories.map((c) => {
+                  const photo =
+                    c.image ||
+                    data.products.find((p) => p.categoryId === c.id)?.images[0];
+                  return (
+                    <a
+                      className="category-tile"
+                      key={c.id}
+                      href={"#/catalogue/" + c.id}
+                    >
+                      {photo ? (
+                        <img src={media(photo)} alt="" />
+                      ) : (
+                        <span className="category-symbol">
+                          <Grid2X2 size={25} />
+                        </span>
+                      )}
+                      <strong>{c.name}</strong>
+                    </a>
+                  );
+                })}
+              </div>
+            </section>
+          )}
           <Catalogue
             key={route}
-            {...{
-              data,
-              initialCategory: route.startsWith("/catalogue/")
-                ? route.split("/")[2]
-                : "all",
-              saved,
-              toggle,
-              query,
-              setQuery,
-              onlySaved: route === "/wishlist",
-            }}
+            data={data}
+            initialCategory={
+              route.startsWith("/catalogue/") ? route.split("/")[2] : "all"
+            }
+            saved={saved}
+            toggle={toggle}
+            query={query}
+            setQuery={setQuery}
+            onlySaved={route === "/wishlist"}
           />
-          <div className="wrap price-list-row">
-            <PriceList />
-          </div>
+          {cfg.showPriceList && route !== "/wishlist" && (
+            <div className="wrap price-list-row">
+              <PriceList />
+            </div>
+          )}
           {route === "/" && (
             <>
-              <section className="wrap studio-band">
-                <div>
-                  <div className="eyebrow">{s.tagline}</div>
-                  <h2>{s.aboutTitle}</h2>
-                  <p>{s.about}</p>
-                </div>
-                <a href="#/studio" className="btn secondary">
-                  {t("Explore our studio")}
-                  <ArrowRight size={16} />
-                </a>
-              </section>
+              {cfg.showAbout && (
+                <section className="wrap studio-band">
+                  <div>
+                    <h2>{s.aboutTitle}</h2>
+                    <p>{s.about}</p>
+                  </div>
+                  <a className="btn secondary" href="#/studio">
+                    {t("Explore our studio")} <ArrowRight size={16} />
+                  </a>
+                </section>
+              )}
               <HomeContent data={data} branch={branch} />
             </>
           )}
@@ -353,7 +474,41 @@ function App() {
         <Product
           key={product.id}
           p={product}
-          {...{ data, saved, toggle, onAdd: add }}
+          data={data}
+          saved={saved}
+          toggle={toggle}
+          onAdd={add}
+        />
+      ) : route === "/cart" ? (
+        <Bag
+          data={data}
+          cart={cart}
+          change={change}
+          clear={() => {
+            setCart([]);
+            sessionStorage.removeItem("shop-order");
+          }}
+          branch={branch}
+          setBranch={setBranch}
+          profile={profile}
+          token={token}
+          requireLogin={() => requireLogin("/cart")}
+          onConflict={async () => {
+            await Promise.all([refresh(), refreshProfile()]);
+          }}
+        />
+      ) : ["/login", "/register", "/account"].includes(route) ? (
+        <Account
+          key={route}
+          mode={route === "/register" ? "register" : "login"}
+          profile={profile}
+          token={token}
+          selectedBranch={selectedBranch}
+          onLogin={login}
+          onLogout={logout}
+          reorder={reorder}
+          config={cfg}
+          returning={authReturn === "/cart"}
         />
       ) : route === "/branches" ? (
         <Branches
@@ -375,154 +530,90 @@ function App() {
       ) : (
         <main className="wrap editorial">
           <h1>{t("Page unavailable")}</h1>
-          <a className="textbtn" href="#/catalogue">
+          <a href="#/catalogue" className="btn">
             {t("Back to catalogue")}
           </a>
         </main>
       )}
-      <footer>
-        <div className="wrap footer-inner">
-          <div>
-            {merchant}
+      <footer className="site-footer">
+        <div className="wrap footer-main">
+          <div className="footer-brand">
+            {brand}
             <p>{s.footer}</p>
           </div>
-          <div className="footer-links">
+          <div>
+            <h3>{s.catalogueLabel}</h3>
             {nav.map(([url, label]) => (
-              <a key={url} href={"#" + url}>
+              <a href={"#" + url} key={url}>
                 {label}
               </a>
             ))}
+            {data.categories.slice(0, 6).map((c) => (
+              <a href={"#/catalogue/" + c.id} key={c.id}>
+                {c.name}
+              </a>
+            ))}
+          </div>
+          <div>
+            <h3>{t("Information")}</h3>
             {s.sections.map((x) => (
               <a key={x.key} href={"#/section/" + x.key}>
                 {x.title}
               </a>
             ))}
+          </div>
+          <div>
+            <h3>{t("Contact us")}</h3>
+            {data.branches.map((b) => (
+              <a href={"tel:+" + b.whatsapp} key={b.id}>
+                {b.name} · +{b.whatsapp}
+              </a>
+            ))}
             {s.links.map((l, i) => (
-              <a key={i} href={l.url} target="_blank" rel="noreferrer">
+              <a href={l.url} key={i} target="_blank" rel="noreferrer">
                 {l.label} ↗
               </a>
             ))}
           </div>
         </div>
       </footer>
-      <div className="bottom-nav">
+      <nav className="bottom-nav">
         {[
-          [House, t("Home"), () => go("/"), "/"],
-          [Grid2X2, t("Catalogue"), () => go("/catalogue"), "/catalogue"],
-          [Heart, t("Saved"), () => go("/wishlist"), "/wishlist"],
-          [
-            ShoppingBag,
-            t("Bag") + (bagCount ? " · " + bagCount : ""),
-            () => setModal("bag"),
-          ],
-          [UserRound, t("Account"), () => setModal("account")],
-        ].map(([Icon, label, fn, path]) => (
-          <button
-            key={label}
-            onClick={fn}
-            aria-current={path === route ? "page" : undefined}
+          [House, t("Home"), "/"],
+          [Grid2X2, t("Catalogue"), "/catalogue"],
+          ...(cfg.showWishlist ? [[Heart, t("Saved"), "/wishlist"]] : []),
+          [ShoppingBag, t("Bag") + (bagCount ? " · " + bagCount : ""), "/cart"],
+          [UserRound, t("Account"), profile ? "/account" : "/login"],
+        ].map(([Icon, label, path]) => (
+          <a
+            key={path}
+            href={"#" + path}
+            aria-current={route === path ? "page" : undefined}
           >
-            <Icon size={18} />
-            {label}
-          </button>
+            <Icon size={19} />
+            <span>{label}</span>
+          </a>
         ))}
-      </div>
-      {modal === "bag" && (
-        <Bag
-          {...{
-            data,
-            cart,
-            change,
-            clear: () => {
-              setCart([]);
-              sessionStorage.removeItem("shop-order");
-            },
-            branch,
-            setBranch,
-            profile,
-            token,
-            onConflict: async () => {
-              await Promise.all([refresh(), refreshProfile()]);
-            },
-            close: () => setModal(""),
-          }}
-        />
-      )}
-      {modal === "account" && (
-        <Account
-          {...{
-            profile,
-            token,
-            selectedBranch,
-            close: () => setModal(""),
-            onLogin: (r) => {
-              sessionStorage.setItem("shop-token", r.token);
-              setToken(r.token);
-              setProfile(r.customer);
-            },
-            onLogout: async () => {
-              try {
-                await request("/auth/logout", { method: "POST", token });
-              } finally {
-                sessionStorage.removeItem("shop-token");
-                setToken("");
-                setProfile(null);
-                setModal("");
-              }
-            },
-          }}
-        />
-      )}
-      {modal === "menu" && (
-        <Dialog title={t("Menu")} onClose={() => setModal("")}>
+      </nav>
+      {menu && (
+        <Dialog title={t("Menu")} onClose={() => setMenu(false)}>
           <div className="pad stack">
             {[
               ["/", t("Home")],
               ...nav,
               ...sectionNav,
-              ["/wishlist", t("Wishlist")],
-            ].map(([url, label]) => (
+              ["/account", t("Account")],
+              ["/cart", t("Bag")],
+            ].map(([path, label]) => (
               <button
+                key={path}
                 className="btn secondary"
-                key={url}
-                onClick={() => go(url)}
+                onClick={() => go(path)}
               >
                 {label}
               </button>
             ))}
-            <button
-              className="btn secondary"
-              onClick={() => setModal("account")}
-            >
-              {t("Your account")}
-            </button>
           </div>
-        </Dialog>
-      )}
-      {modal === "search" && (
-        <Dialog title={t("Search the catalogue")} onClose={() => setModal("")}>
-          <form
-            className="pad stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              go("/catalogue");
-            }}
-          >
-            <label className="field">
-              {t("Product, fabric or SKU")}
-              <input
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("Try Rib Sporty")}
-              />
-            </label>
-            <button className="btn">
-              {t("Search catalogue")}
-              <Search size={16} />
-            </button>
-          </form>
         </Dialog>
       )}
       {toast && (
