@@ -1,3 +1,4 @@
+import { t, local } from "./i18n";
 import React, { useEffect, useRef } from "react";
 import { X, Minus, Plus } from "lucide-react";
 export const base = (
@@ -22,7 +23,7 @@ export async function request(
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     const error = new Error(
-      data.error || "Connection failed. Please try again.",
+      data.error || t("Connection failed. Please try again."),
     );
     error.status = response.status;
     throw error;
@@ -76,7 +77,7 @@ export function Dialog({
     >
       <header className="dialog-head">
         <h2>{title}</h2>
-        <button className="icon" aria-label="Close" onClick={onClose}>
+        <button className="icon" aria-label={t("Close")} onClick={onClose}>
           <X size={20} />
         </button>
       </header>
@@ -86,9 +87,10 @@ export function Dialog({
 }
 export function Stepper({ value, onChange, max = 10000, label = "Quantity" }) {
   return (
-    <div className="stepper" aria-label={label}>
+    <div className="stepper" aria-label={t(label)}>
       <button
-        aria-label={"Decrease " + label}
+        type="button"
+        aria-label={t("Decrease") + " " + t(label)}
         disabled={value <= 1}
         onClick={() => onChange(value - 1)}
       >
@@ -96,7 +98,8 @@ export function Stepper({ value, onChange, max = 10000, label = "Quantity" }) {
       </button>
       <span>{value}</span>
       <button
-        aria-label={"Increase " + label}
+        type="button"
+        aria-label={t("Increase") + " " + t(label)}
         disabled={value >= max}
         onClick={() => onChange(value + 1)}
       >

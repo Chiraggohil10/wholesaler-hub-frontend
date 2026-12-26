@@ -1,3 +1,4 @@
+import { t, local } from "./i18n";
 import React, { useState } from "react";
 import {
   ArrowUpRight,
@@ -22,18 +23,18 @@ export function ProductCard({ p, categories, saved, toggle }) {
   return (
     <article className="card">
       <div className="card-pic">
-        <a href={prodUrl(p.id)} aria-label={"View " + p.name}>
+        <a href={prodUrl(p.id)} aria-label={t("View") + " " + p.name}>
           <img src={media(p.images[0])} alt={p.name} loading="lazy" />
         </a>
         <button
           className={"save " + (saved ? "saved" : "")}
-          aria-label={(saved ? "Unsave " : "Save ") + p.name}
+          aria-label={t(saved ? "Unsave" : "Save") + " " + p.name}
           aria-pressed={saved}
           onClick={() => toggle(p.id)}
         >
           <Heart size={17} fill={saved ? "currentColor" : "none"} />
         </button>
-        {!inStock(p) && <span className="sold">Sold out</span>}
+        {!inStock(p) && <span className="sold">{t("Sold out")}</span>}
       </div>
       <div className="card-foot">
         <div>
@@ -42,13 +43,13 @@ export function ProductCard({ p, categories, saved, toggle }) {
             <a href={prodUrl(p.id)}>{p.name}</a>
           </h3>
           <p>
-            <b>{rupees(rate(p))}</b> <small>/ piece</small>
+            <b>{rupees(rate(p))}</b> <small>{t("/ piece")}</small>
           </p>
         </div>
         <a
           className="roundlink"
           href={prodUrl(p.id)}
-          aria-label={"Choose options for " + p.name}
+          aria-label={t("Choose options for") + " " + p.name}
         >
           <ArrowUpRight size={17} />
         </a>
@@ -61,11 +62,14 @@ export function Catalogue({
   saved,
   toggle,
   onlySaved = false,
+  initialCategory = "all",
   query,
   setQuery,
 }) {
-  const [cat, setCat] = useState("all"),
-    [stock, setStock] = useState("all"),
+  const [cat, setCat] = useState(
+      initialCategory === "out" ? "all" : initialCategory,
+    ),
+    [stock, setStock] = useState(initialCategory === "out" ? "out" : "all"),
     [sort, setSort] = useState("featured"),
     [filters, setFilters] = useState(false);
   const items = data.products.filter(
@@ -75,10 +79,13 @@ export function Catalogue({
       (stock === "all" || inStock(p) === (stock === "in")) &&
       [
         p.name,
+        p.originalName,
+        p.originalFabric,
         p.sku,
         p.fabric,
         data.categories.find((c) => c.id === p.categoryId)?.name,
         ...p.variants.map((v) => variantText(p, v)),
+        ...p.variants.flatMap((v) => v.options?.map((o) => o.value) || []),
         ...(p.specifications ?? []).map((f) => f.label + " " + f.value),
       ]
         .join(" ")
@@ -103,11 +110,13 @@ export function Catalogue({
     <section className="catalog wrap" id="catalogue">
       <div className="section-title">
         <div>
-          <div className="eyebrow">Wholesale collection</div>
-          <h2>{onlySaved ? "Your wishlist" : data.settings.collectionTitle}</h2>
+          <div className="eyebrow">{t("Wholesale collection")}</div>
+          <h2>
+            {onlySaved ? t("Your wishlist") : data.settings.collectionTitle}
+          </h2>
           <p className="muted">
             {onlySaved
-              ? "Styles saved on this device."
+              ? t("Styles saved on this device.")
               : data.settings.collectionIntro}
           </p>
         </div>
@@ -118,8 +127,8 @@ export function Catalogue({
             <Search size={18} aria-hidden="true" />
             <input
               type="search"
-              aria-label="Find products"
-              placeholder="Search products"
+              aria-label={t("Find products")}
+              placeholder={t("Search products")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -127,7 +136,7 @@ export function Catalogue({
               <button
                 type="button"
                 className="icon"
-                aria-label="Clear search"
+                aria-label={t("Clear search")}
                 onClick={() => setQuery("")}
               >
                 <X size={16} />
@@ -140,12 +149,13 @@ export function Catalogue({
             aria-expanded={filters}
             onClick={() => setFilters(!filters)}
           >
-            <SlidersHorizontal size={16} /> Filters
+            <SlidersHorizontal size={16} />
+            {t("Filters")}
           </button>
         </div>
         <div className="chips">
           {[
-            ["all", "All styles"],
+            ["all", t("All styles")],
             ...data.categories.map((c) => [c.id, c.name]),
           ].map(([id, name]) => (
             <button
@@ -162,46 +172,46 @@ export function Catalogue({
             aria-pressed={stock === "out"}
             onClick={() => setStock(stock === "out" ? "all" : "out")}
           >
-            Out of stock
+            {t("Out of stock")}
           </button>
         </div>
       </div>
       {filters && (
         <div className="filter-bar">
           <label className="field">
-            Availability
+            {t("Availability")}
             <select
-              aria-label="Availability"
+              aria-label={t("Availability")}
               value={stock}
               onChange={(e) => setStock(e.target.value)}
             >
-              <option value="all">All stock</option>
-              <option value="in">In stock</option>
-              <option value="out">Out of stock</option>
+              <option value="all">{t("All stock")}</option>
+              <option value="in">{t("In stock")}</option>
+              <option value="out">{t("Out of stock")}</option>
             </select>
           </label>
           <label className="field">
-            Sort by
+            {t("Sort by")}
             <select
-              aria-label="Sort by"
+              aria-label={t("Sort by")}
               value={sort}
               onChange={(e) => setSort(e.target.value)}
             >
-              <option value="featured">Featured</option>
-              <option value="low">Price · low to high</option>
-              <option value="high">Price · high to low</option>
-              <option value="name">Name · A to Z</option>
+              <option value="featured">{t("Featured")}</option>
+              <option value="low">{t("Price · low to high")}</option>
+              <option value="high">{t("Price · high to low")}</option>
+              <option value="name">{t("Name · A to Z")}</option>
             </select>
           </label>
         </div>
       )}
       <div className="catalog-results">
         <span role="status">
-          {items.length} {items.length === 1 ? "product" : "products"}
+          {items.length} {t(items.length === 1 ? "product" : "products")}
         </span>
         {filtered && (
           <button className="textbtn" onClick={resetFilters}>
-            Reset filters
+            {t("Reset filters")}
           </button>
         )}
       </div>
@@ -222,9 +232,11 @@ export function Catalogue({
       ) : (
         <div className="empty">
           <b>
-            {onlySaved ? "No matching saved styles" : "No matching products"}
+            {onlySaved
+              ? t("No matching saved styles")
+              : t("No matching products")}
           </b>
-          Try another category or search.
+          {t("Try another category or search.")}
         </div>
       )}
     </section>
@@ -273,7 +285,9 @@ export function Product({ p, data, saved, toggle, onAdd }) {
   return (
     <main className="wrap detail">
       <a className="crumb" href="#/catalogue">
-        <ArrowLeft size={14} /> Catalogue <ChevronRight size={13} />
+        <ArrowLeft size={14} />
+        {t("Catalogue")}
+        <ChevronRight size={13} />
         {c?.name}
       </a>
       <div className="product-split">
@@ -289,7 +303,7 @@ export function Product({ p, data, saved, toggle, onAdd }) {
                 <button
                   key={i}
                   onClick={() => setPic(i)}
-                  aria-label={"Product photo " + (i + 1)}
+                  aria-label={t("Product photo") + " " + (i + 1)}
                 >
                   <img src={media(src)} alt="" />
                 </button>
@@ -303,18 +317,18 @@ export function Product({ p, data, saved, toggle, onAdd }) {
           </div>
           <h1>{p.name}</h1>
           <p className="detail-price">
-            {rupees(v.price)} <small>/ piece</small>
+            {rupees(v.price)} <small>{t("/ piece")}</small>
           </p>
           <p className="muted">{p.description}</p>
           <hr />
           <div className="stack">
             {fields.map((field, index) => (
               <div key={field.id}>
-                <h3>{field.label}</h3>
+                <h3>{local(p, field.label)}</h3>
                 <div
                   className="row options"
                   role="group"
-                  aria-label={field.label}
+                  aria-label={local(p, field.label)}
                 >
                   {[
                     ...new Set(
@@ -332,14 +346,16 @@ export function Product({ p, data, saved, toggle, onAdd }) {
                       aria-pressed={value === optionValue(v, field.id)}
                       onClick={() => chooseOption(index, value)}
                     >
-                      {value}
+                      {local(p, value)}
                     </button>
                   ))}
                 </div>
               </div>
             ))}
             <p className={"availability " + (!v.stock ? "none" : "")}>
-              {v.stock ? v.stock + " pieces available" : "Out of stock"}
+              {v.stock
+                ? v.stock + " " + t("pieces available")
+                : t("Out of stock")}
             </p>
             <div className="row">
               <Stepper
@@ -352,11 +368,12 @@ export function Product({ p, data, saved, toggle, onAdd }) {
                 disabled={!v.stock || qty > v.stock}
                 onClick={() => onAdd(p, v, qty)}
               >
-                Add to bag <Plus size={16} />
+                {t("Add to bag")}
+                <Plus size={16} />
               </button>
               <button
                 className="icon"
-                aria-label="Save style"
+                aria-label={t("Save style")}
                 aria-pressed={saved.includes(p.id)}
                 onClick={() => toggle(p.id)}
               >
@@ -372,7 +389,7 @@ export function Product({ p, data, saved, toggle, onAdd }) {
             <dl className="product-specifications">
               {p.fabric && (
                 <div>
-                  <dt>Fabric</dt>
+                  <dt>{t("Fabric")}</dt>
                   <dd>{p.fabric}</dd>
                 </div>
               )}
@@ -386,22 +403,24 @@ export function Product({ p, data, saved, toggle, onAdd }) {
           )}
           {fields.length > 0 && (
             <details>
-              <summary>Variant wholesale rates</summary>
+              <summary>{t("Variant wholesale rates")}</summary>
               <table>
                 <thead>
                   <tr>
                     {fields.map((field) => (
-                      <th key={field.id}>{field.label}</th>
+                      <th key={field.id}>{local(p, field.label)}</th>
                     ))}
-                    <th>Price</th>
-                    <th>Stock</th>
+                    <th>{t("Price")}</th>
+                    <th>{t("Stock")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {p.variants.map((variant) => (
                     <tr key={variant.id}>
                       {fields.map((field) => (
-                        <td key={field.id}>{optionValue(variant, field.id)}</td>
+                        <td key={field.id}>
+                          {local(p, optionValue(variant, field.id))}
+                        </td>
                       ))}
                       <td>{rupees(variant.price)}</td>
                       <td>{variant.stock}</td>
@@ -418,14 +437,15 @@ export function Product({ p, data, saved, toggle, onAdd }) {
               target="_blank"
               rel="noreferrer"
             >
-              <Play size={15} /> Product video
+              <Play size={15} />
+              {t("Product video")}
             </a>
           )}
         </div>
       </div>
       {related.length > 0 && (
         <section className="related">
-          <h2>More from the catalogue</h2>
+          <h2>{t("More from the catalogue")}</h2>
           <div className="product-grid">
             {related.map((x) => (
               <ProductCard
@@ -461,7 +481,10 @@ export function Hero({ s }) {
         </a>
       </div>
       <div className="hero-picture">
-        <img src={media(s.heroImage)} alt="Wholesale innerwear collection" />
+        <img
+          src={media(s.heroImage)}
+          alt={t("Wholesale innerwear collection")}
+        />
       </div>
     </section>
   );
@@ -469,15 +492,21 @@ export function Hero({ s }) {
 export function Branches({ data, onSelect, current }) {
   return (
     <section className="wrap editorial">
-      <div className="eyebrow">Visit the studio</div>
-      <h1>Our branches</h1>
+      <div className="eyebrow">{t("Visit the studio")}</div>
+      <h1>{t("Our branches")}</h1>
       <div className="branch-grid">
         {data.branches.map((b) => (
           <article className="branch-card" key={b.id}>
             <MapPin size={24} />
             <h2>{b.name}</h2>
+            {b.designation && (
+              <small className="eyebrow">{b.designation}</small>
+            )}
             <p>{b.address}</p>
             <p className="muted">{b.hours}</p>
+            <a href={"tel:+" + b.whatsapp} className="textbtn">
+              +{b.whatsapp}
+            </a>
             <div className="row">
               <a className="textbtn" href={"https://wa.me/" + b.whatsapp}>
                 WhatsApp <ArrowUpRight size={15} />
@@ -489,17 +518,19 @@ export function Branches({ data, onSelect, current }) {
                   rel="noreferrer"
                   href={b.map}
                 >
-                  Directions <ArrowUpRight size={15} />
+                  {t("Directions")}
+                  <ArrowUpRight size={15} />
                 </a>
               )}
             </div>
             <button className="btn secondary" onClick={() => onSelect(b.id)}>
               {current === b.id ? (
                 <>
-                  <Check size={15} /> Selected branch
+                  <Check size={15} />
+                  {t("Selected branch")}
                 </>
               ) : (
-                "Order from this branch"
+                t("Order from this branch")
               )}
             </button>
           </article>

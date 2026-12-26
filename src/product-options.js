@@ -1,3 +1,4 @@
+import { local } from "./i18n";
 const defaults = [
   { id: "size", label: "Size" },
   { id: "colour", label: "Colour" },
@@ -10,7 +11,12 @@ export const optionValue = (variant, id) =>
 export function variantText(product, variant) {
   const fields = fieldsFor(product);
   return fields
-    .map((field) => field.label + ": " + optionValue(variant, field.id))
+    .map(
+      (field) =>
+        local(product, field.label) +
+        ": " +
+        local(product, optionValue(variant, field.id)),
+    )
     .join(" · ");
 }
 export function snapshotText(row) {

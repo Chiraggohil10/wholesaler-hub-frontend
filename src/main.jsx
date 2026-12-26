@@ -1,3 +1,5 @@
+import { t, setDisplayLanguage, displayCatalogue } from "./i18n";
+import { ContentPage, HomeContent, PriceList } from "./Content";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -26,11 +28,17 @@ function useSaved(key, initial) {
 const routeNow = () => location.hash.slice(1) || "/";
 function App() {
   const [route, setRoute] = useState(routeNow),
-    [data, setData] = useState(null),
+    [rawData, setData] = useState(null),
     [error, setError] = useState(""),
     [modal, setModal] = useState(""),
     [query, setQuery] = useState(""),
     [toast, setToast] = useState("");
+  const [lang, setLang] = useSaved("apexa-language", "gu");
+  setDisplayLanguage(lang);
+  const data = React.useMemo(
+    () => (rawData ? displayCatalogue(rawData) : null),
+    [rawData, lang],
+  );
   const [cart, setCart] = useSaved("apexa-bag", []),
     [saved, setSaved] = useSaved("apexa-saved", []),
     [preferred, setBranch] = useSaved("apexa-branch", "");
@@ -97,22 +105,22 @@ function App() {
       document.title =
         (route.startsWith("/product/")
           ? (data.products.find((p) => "/product/" + p.id === route)?.name ||
-              "Product") + " · "
+              t("Product")) + " · "
           : "") + data.settings.name;
   }, [route, data]);
   if (!data)
     return (
       <main className="loading">
-        <h1>Wholesale studio</h1>
+        <h1>{t("Wholesale studio")}</h1>
         {error ? (
           <>
-            <p>{error}</p>
+            <p>{t(error)}</p>
             <button className="btn" onClick={refresh}>
-              Retry connection
+              {t("Retry connection")}
             </button>
           </>
         ) : (
-          <p>Loading the catalogue…</p>
+          <p>{t("Loading the catalogue…")}</p>
         )}
       </main>
     );
@@ -155,6 +163,18 @@ function App() {
     ["/studio", s.studioLabel],
     ["/branches", s.branchesLabel],
   ];
+  const selectedBranch = data.branches.find((b) => b.id === branch);
+  const sectionNav = s.sections
+    .filter((x) =>
+      [
+        "manufacturing",
+        "range",
+        "seller-services",
+        "sell-online",
+        "social",
+      ].includes(x.key),
+    )
+    .map((x) => ["/section/" + x.key, x.title]);
   const bagCount = cart.reduce((n, r) => n + r.qty, 0);
   const merchant = (
     <a className="brand" href="#/">
@@ -179,6 +199,18 @@ function App() {
             <MapPin size={12} />
             {s.location}
           </a>
+          <label className="lang-switch">
+            <span>{t("Language")}</span>
+            <select
+              aria-label={t("Language")}
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+            >
+              <option value="gu">ગુજરાતી</option>
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+            </select>
+          </label>
         </div>
       </div>
       <header className="mast">
@@ -198,37 +230,37 @@ function App() {
           <div className="row actions">
             <button
               className="icon"
-              aria-label="Search catalogue"
+              aria-label={t("Search catalogue")}
               onClick={() => setModal("search")}
             >
               <Search size={20} />
             </button>
             <button
               className="icon optional"
-              aria-label="Wishlist"
+              aria-label={t("Wishlist")}
               onClick={() => go("/wishlist")}
             >
               <Heart size={20} />
             </button>
             <button
               className="icon optional"
-              aria-label="Customer account"
+              aria-label={t("Customer account")}
               onClick={() => setModal("account")}
             >
               <UserRound size={20} />
             </button>
             <button
               className="bag-button"
-              aria-label={"Open bag, " + bagCount + " items"}
+              aria-label={t("Open bag") + ", " + bagCount + " " + t("items")}
               onClick={() => setModal("bag")}
             >
               <ShoppingBag size={17} />
-              <span>Bag</span>
+              <span>{t("Bag")}</span>
               <b>{bagCount}</b>
             </button>
             <button
               className="icon mobile-menu"
-              aria-label="Menu"
+              aria-label={t("Menu")}
               onClick={() => setModal("menu")}
             >
               <Menu size={21} />
@@ -236,18 +268,60 @@ function App() {
           </div>
         </div>
       </header>
+      <div className="wrap branch-toolbar">
+        <label>
+          <MapPin size={16} />
+          <span>{t("Order branch")}</span>
+          <select
+            aria-label={t("Choose branch")}
+            value={branch}
+            onChange={(e) => setBranch(e.target.value)}
+          >
+            {data.branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {selectedBranch && (
+          <a className="textbtn" href={"tel:+" + selectedBranch.whatsapp}>
+            {t("Call branch")} · +{selectedBranch.whatsapp}
+          </a>
+        )}
+      </div>
+      <nav className="wrap category-nav" aria-label={t("Catalogue")}>
+        <a href="#/">{t("Home")}</a>
+        {data.categories.map((c) => (
+          <a key={c.id} href={"#/catalogue/" + c.id}>
+            {c.name}
+          </a>
+        ))}
+        <a href="#/catalogue/out">{t("Out of stock")}</a>
+        {sectionNav.map(([url, label]) => (
+          <a key={url} href={"#" + url}>
+            {label}
+          </a>
+        ))}
+      </nav>
       {error && (
         <p className="wrap notice">
-          Catalogue update failed. <button onClick={refresh}>Retry</button>
+          {t("Catalogue update failed.")}
+          <button onClick={refresh}>{t("Retry")}</button>
         </p>
       )}
-      {route === "/" || route === "/catalogue" || route === "/wishlist" ? (
+      {route === "/" ||
+      route.startsWith("/catalogue") ||
+      route === "/wishlist" ? (
         <main>
           {route === "/" && <Hero s={s} />}
           <Catalogue
             key={route}
             {...{
               data,
+              initialCategory: route.startsWith("/catalogue/")
+                ? route.split("/")[2]
+                : "all",
               saved,
               toggle,
               query,
@@ -255,17 +329,24 @@ function App() {
               onlySaved: route === "/wishlist",
             }}
           />
+          <div className="wrap price-list-row">
+            <PriceList />
+          </div>
           {route === "/" && (
-            <section className="wrap studio-band">
-              <div>
-                <div className="eyebrow">{s.tagline}</div>
-                <h2>{s.aboutTitle}</h2>
-                <p>{s.about}</p>
-              </div>
-              <a href="#/studio" className="btn secondary">
-                Explore our studio <ArrowRight size={16} />
-              </a>
-            </section>
+            <>
+              <section className="wrap studio-band">
+                <div>
+                  <div className="eyebrow">{s.tagline}</div>
+                  <h2>{s.aboutTitle}</h2>
+                  <p>{s.about}</p>
+                </div>
+                <a href="#/studio" className="btn secondary">
+                  {t("Explore our studio")}
+                  <ArrowRight size={16} />
+                </a>
+              </section>
+              <HomeContent data={data} branch={branch} />
+            </>
           )}
         </main>
       ) : product ? (
@@ -284,12 +365,18 @@ function App() {
           }}
         />
       ) : route === "/studio" ? (
-        <Studio s={s} />
+        <ContentPage data={data} branch={branch} />
+      ) : route.startsWith("/section/") ? (
+        <ContentPage
+          data={data}
+          branch={branch}
+          sectionKey={route.split("/")[2]}
+        />
       ) : (
         <main className="wrap editorial">
-          <h1>Page unavailable</h1>
+          <h1>{t("Page unavailable")}</h1>
           <a className="textbtn" href="#/catalogue">
-            Back to catalogue
+            {t("Back to catalogue")}
           </a>
         </main>
       )}
@@ -305,6 +392,11 @@ function App() {
                 {label}
               </a>
             ))}
+            {s.sections.map((x) => (
+              <a key={x.key} href={"#/section/" + x.key}>
+                {x.title}
+              </a>
+            ))}
             {s.links.map((l, i) => (
               <a key={i} href={l.url} target="_blank" rel="noreferrer">
                 {l.label} ↗
@@ -315,15 +407,15 @@ function App() {
       </footer>
       <div className="bottom-nav">
         {[
-          [House, "Home", () => go("/"), "/"],
-          [Grid2X2, "Catalogue", () => go("/catalogue"), "/catalogue"],
-          [Heart, "Saved", () => go("/wishlist"), "/wishlist"],
+          [House, t("Home"), () => go("/"), "/"],
+          [Grid2X2, t("Catalogue"), () => go("/catalogue"), "/catalogue"],
+          [Heart, t("Saved"), () => go("/wishlist"), "/wishlist"],
           [
             ShoppingBag,
-            "Bag" + (bagCount ? " · " + bagCount : ""),
+            t("Bag") + (bagCount ? " · " + bagCount : ""),
             () => setModal("bag"),
           ],
-          [UserRound, "Account", () => setModal("account")],
+          [UserRound, t("Account"), () => setModal("account")],
         ].map(([Icon, label, fn, path]) => (
           <button
             key={label}
@@ -361,6 +453,7 @@ function App() {
           {...{
             profile,
             token,
+            selectedBranch,
             close: () => setModal(""),
             onLogin: (r) => {
               sessionStorage.setItem("shop-token", r.token);
@@ -381,30 +474,33 @@ function App() {
         />
       )}
       {modal === "menu" && (
-        <Dialog title="Menu" onClose={() => setModal("")}>
+        <Dialog title={t("Menu")} onClose={() => setModal("")}>
           <div className="pad stack">
-            {[["/", "Home"], ...nav, ["/wishlist", "Wishlist"]].map(
-              ([url, label]) => (
-                <button
-                  className="btn secondary"
-                  key={url}
-                  onClick={() => go(url)}
-                >
-                  {label}
-                </button>
-              ),
-            )}
+            {[
+              ["/", t("Home")],
+              ...nav,
+              ...sectionNav,
+              ["/wishlist", t("Wishlist")],
+            ].map(([url, label]) => (
+              <button
+                className="btn secondary"
+                key={url}
+                onClick={() => go(url)}
+              >
+                {label}
+              </button>
+            ))}
             <button
               className="btn secondary"
               onClick={() => setModal("account")}
             >
-              Your account
+              {t("Your account")}
             </button>
           </div>
         </Dialog>
       )}
       {modal === "search" && (
-        <Dialog title="Search the catalogue" onClose={() => setModal("")}>
+        <Dialog title={t("Search the catalogue")} onClose={() => setModal("")}>
           <form
             className="pad stack"
             onSubmit={(e) => {
@@ -413,24 +509,25 @@ function App() {
             }}
           >
             <label className="field">
-              Product, fabric or SKU
+              {t("Product, fabric or SKU")}
               <input
                 autoFocus
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Try Rib Sporty"
+                placeholder={t("Try Rib Sporty")}
               />
             </label>
             <button className="btn">
-              Search catalogue <Search size={16} />
+              {t("Search catalogue")}
+              <Search size={16} />
             </button>
           </form>
         </Dialog>
       )}
       {toast && (
         <div role="status" className="flash">
-          {toast}
+          {t(toast)}
         </div>
       )}
     </>

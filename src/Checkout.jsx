@@ -1,3 +1,4 @@
+import { t, local } from "./i18n";
 import React, { useEffect, useState } from "react";
 import {
   FileDown,
@@ -97,31 +98,35 @@ export function Bag({
     }
   }
   return (
-    <Dialog drawer title="Your bag" onClose={close}>
+    <Dialog drawer title={t("Your bag")} onClose={close}>
       {!rows.length ? (
         <div className="pad">
           <div className="empty">
             <ShoppingBag />
-            <b>Your bag is empty</b>Choose a size and colour from the catalogue.
+            <b>{t("Your bag is empty")}</b>
+            {t("Choose a size and colour from the catalogue.")}
           </div>
         </div>
       ) : (
         <div className="pad stack">
           <p className="muted">
             {rows.length}{" "}
-            {rows.length === 1 ? "style / variant" : "styles / variants"}
+            {rows.length === 1 ? t("style / variant") : t("styles / variants")}
           </p>
           {rows.map((r) => (
             <article className="bag-row" key={r.variantId + r.productId}>
               {r.p && <img src={media(r.p.images[0])} alt="" />}
               <div>
-                <h3>{r.p?.name || "Unavailable product"}</h3>
+                <h3>{r.p?.name || t("Unavailable product")}</h3>
                 <small>
                   {r.v
-                    ? [variantText(r.p, r.v), rupees(r.v.price) + " / piece"]
+                    ? [
+                        variantText(r.p, r.v),
+                        rupees(r.v.price) + " " + t("/ piece"),
+                      ]
                         .filter(Boolean)
                         .join(" · ")
-                    : "Variant unavailable"}
+                    : t("Variant unavailable")}
                 </small>
                 <div className="row">
                   <Stepper
@@ -131,7 +136,7 @@ export function Bag({
                   />
                   <button
                     className="icon"
-                    aria-label={"Remove " + (r.p?.name || "item")}
+                    aria-label={t("Remove") + " " + (r.p?.name || t("item"))}
                     onClick={() => change(r, 0)}
                   >
                     <Trash2 size={15} />
@@ -143,7 +148,7 @@ export function Bag({
           ))}
           <form onSubmit={checkout} className="stack checkout-form">
             <label className="field">
-              Customer name
+              {t("Customer name")}
               <input
                 required
                 maxLength="120"
@@ -154,9 +159,9 @@ export function Bag({
               />
             </label>
             <label className="field">
-              Order branch
+              {t("Order branch")}
               <select
-                aria-label="Order branch"
+                aria-label={t("Order branch")}
                 value={branch}
                 required
                 onChange={(e) => setBranch(e.target.value)}
@@ -170,32 +175,35 @@ export function Bag({
             </label>
             {data.branches.find((b) => b.id === branch) && (
               <p className="checkout-branch-note">
-                Your order will open a WhatsApp conversation with the selected
-                branch.
+                {t(
+                  "Your order will open a WhatsApp conversation with the selected branch.",
+                )}
               </p>
             )}
             <div className="totals">
               <div>
-                <span>Bill total</span>
+                <span>{t("Bill total")}</span>
                 {rupees(total / 100)}
               </div>
               <div>
-                <span>Old balance</span>
+                <span>{t("Old balance")}</span>
                 {rupees(balance / 100)}
               </div>
               <div>
-                <strong>Net payable</strong>
+                <strong>{t("Net payable")}</strong>
                 <strong>{rupees((total + balance) / 100)}</strong>
               </div>
             </div>
             {unavailable && (
               <p className="notice">
-                Stock has changed. Reduce or remove the unavailable items.
+                {t(
+                  "Stock has changed. Reduce or remove the unavailable items.",
+                )}
               </p>
             )}
             {error && (
               <p className="notice" role="alert">
-                {error}
+                {t(error)}
               </p>
             )}
             <button
@@ -209,7 +217,9 @@ export function Bag({
               }
             >
               <MessageCircle size={18} />
-              {busy === "whatsapp" ? "Preparing order…" : "Confirm on WhatsApp"}
+              {busy === "whatsapp"
+                ? t("Preparing order…")
+                : t("Confirm on WhatsApp")}
             </button>
             <button
               className="btn teal full"
@@ -223,16 +233,17 @@ export function Bag({
             >
               <FileDown size={17} />
               {busy === "pdf"
-                ? "Preparing PDF…"
-                : "Download bill PDF · 3 × 5 in"}
+                ? t("Preparing PDF…")
+                : t("Download bill PDF · 3 × 5 in")}
             </button>
             {link && (
               <a href={link} className="textbtn">
-                Open WhatsApp again <ArrowUpRight size={15} />
+                {t("Open WhatsApp again")}
+                <ArrowUpRight size={15} />
               </a>
             )}
             <button type="button" className="textbtn" onClick={clear}>
-              Clear bag
+              {t("Clear bag")}
             </button>
           </form>
         </div>
@@ -240,7 +251,14 @@ export function Bag({
     </Dialog>
   );
 }
-export function Account({ close, profile, token, onLogin, onLogout }) {
+export function Account({
+  close,
+  profile,
+  token,
+  onLogin,
+  onLogout,
+  selectedBranch,
+}) {
   const [mode, setMode] = useState("login"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -271,15 +289,15 @@ export function Account({ close, profile, token, onLogin, onLogout }) {
     <Dialog
       title={
         profile
-          ? "Your account"
+          ? t("Your account")
           : mode === "login"
-            ? "Customer sign in"
-            : "Create an account"
+            ? t("Customer sign in")
+            : t("Create an account")
       }
       onClose={close}
     >
       <div className="pad stack">
-        {error && <p className="notice">{error}</p>}
+        {error && <p className="notice">{t(error)}</p>}
         {profile ? (
           <>
             <p>
@@ -287,7 +305,7 @@ export function Account({ close, profile, token, onLogin, onLogout }) {
               <br />
               {profile.email}
             </p>
-            <h3>My orders</h3>
+            <h3>{t("My orders")}</h3>
             {orders.length ? (
               orders.map((o) => (
                 <article className="order-line" key={o.id}>
@@ -295,24 +313,24 @@ export function Account({ close, profile, token, onLogin, onLogout }) {
                     {o.bill.branch.name} · {rupees(o.bill.payable / 100)}
                   </strong>
                   <p>
-                    {o.bill.stamp} · {o.status}
+                    {o.bill.stamp} · {t(o.status)}
                   </p>
                 </article>
               ))
             ) : (
               <p className="muted">
-                Your WhatsApp order requests will appear here.
+                {t("Your WhatsApp order requests will appear here.")}
               </p>
             )}
             <button className="btn secondary" onClick={onLogout}>
-              Sign out
+              {t("Sign out")}
             </button>
           </>
         ) : (
           <form className="stack" onSubmit={submit}>
             {mode === "register" && (
               <label className="field">
-                Your name
+                {t("Your name")}
                 <input
                   required
                   name="name"
@@ -322,11 +340,11 @@ export function Account({ close, profile, token, onLogin, onLogout }) {
               </label>
             )}
             <label className="field">
-              Email
+              {t("Email")}
               <input name="email" type="email" required autoComplete="email" />
             </label>
             <label className="field">
-              Password
+              {t("Password")}
               <input
                 name="password"
                 type="password"
@@ -338,8 +356,25 @@ export function Account({ close, profile, token, onLogin, onLogout }) {
               />
             </label>
             <button className="btn" disabled={busy}>
-              {mode === "login" ? "Sign in" : "Create account"}
+              {mode === "login" ? t("Sign in") : t("Create account")}
             </button>
+            {mode === "login" && selectedBranch && (
+              <a
+                className="textbtn"
+                href={
+                  "https://wa.me/" +
+                  selectedBranch.whatsapp +
+                  "?text=" +
+                  encodeURIComponent(
+                    t("Contact your branch for account recovery."),
+                  )
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("Forgot password?")}
+              </a>
+            )}
             <button
               type="button"
               className="textbtn"
@@ -349,8 +384,8 @@ export function Account({ close, profile, token, onLogin, onLogout }) {
               }}
             >
               {mode === "login"
-                ? "New customer? Create an account"
-                : "Already registered? Sign in"}
+                ? t("New customer? Create an account")
+                : t("Already registered? Sign in")}
             </button>
           </form>
         )}
