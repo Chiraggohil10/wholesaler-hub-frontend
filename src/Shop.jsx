@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { media, rupees, Stepper } from "./core";
+import { fieldsFor, optionValue, variantText } from "./product-options";
 export const prodUrl = (id) => "#/product/" + encodeURIComponent(id);
 export const inStock = (p) => p.variants.some((v) => v.stock > 0);
 export const rate = (p) => Math.min(...p.variants.map((v) => v.price));
@@ -77,7 +78,8 @@ export function Catalogue({
         p.sku,
         p.fabric,
         data.categories.find((c) => c.id === p.categoryId)?.name,
-        ...p.variants.flatMap((v) => [v.colour, v.size]),
+        ...p.variants.map((v) => variantText(p, v)),
+        ...(p.specifications ?? []).map((f) => f.label + " " + f.value),
       ]
         .join(" ")
         .toLowerCase()
@@ -239,6 +241,34 @@ export function Product({ p, data, saved, toggle, onAdd }) {
     setVid(v.id);
     setQty(1);
   }
+  const fields = fieldsFor(p);
+  function choices(index) {
+    const preceding = fields.slice(0, index);
+    return p.variants.filter((candidate) =>
+      preceding.every(
+        (field) =>
+          optionValue(candidate, field.id) === optionValue(v, field.id),
+      ),
+    );
+  }
+  function chooseOption(index, value) {
+    const field = fields[index];
+    const matching = choices(index).filter(
+      (candidate) => optionValue(candidate, field.id) === value,
+    );
+    const keep = matching.find((candidate) =>
+      fields
+        .slice(index + 1)
+        .every(
+          (next) => optionValue(candidate, next.id) === optionValue(v, next.id),
+        ),
+    );
+    select(
+      keep?.stock
+        ? keep
+        : matching.find((candidate) => candidate.stock) || keep || matching[0],
+    );
+  }
   const related = data.products.filter((x) => x.id !== p.id).slice(0, 4);
   return (
     <main className="wrap detail">
@@ -278,43 +308,36 @@ export function Product({ p, data, saved, toggle, onAdd }) {
           <p className="muted">{p.description}</p>
           <hr />
           <div className="stack">
-            <div>
-              <h3>Size</h3>
-              <div className="row options">
-                {[...new Set(p.variants.map((x) => x.size))].map((s) => (
-                  <button
-                    className={"pill " + (s === v.size ? "active" : "")}
-                    key={s}
-                    aria-pressed={s === v.size}
-                    onClick={() =>
-                      select(
-                        p.variants.find((x) => x.size === s && x.stock) ||
-                          p.variants.find((x) => x.size === s),
-                      )
-                    }
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <h3>Colour</h3>
-              <div className="row options">
-                {p.variants
-                  .filter((x) => x.size === v.size)
-                  .map((x) => (
+            {fields.map((field, index) => (
+              <div key={field.id}>
+                <h3>{field.label}</h3>
+                <div
+                  className="row options"
+                  role="group"
+                  aria-label={field.label}
+                >
+                  {[
+                    ...new Set(
+                      choices(index).map((candidate) =>
+                        optionValue(candidate, field.id),
+                      ),
+                    ),
+                  ].map((value) => (
                     <button
-                      className={"pill " + (x.id === v.id ? "active" : "")}
-                      key={x.id}
-                      aria-pressed={x.id === v.id}
-                      onClick={() => select(x)}
+                      key={value}
+                      className={
+                        "pill " +
+                        (value === optionValue(v, field.id) ? "active" : "")
+                      }
+                      aria-pressed={value === optionValue(v, field.id)}
+                      onClick={() => chooseOption(index, value)}
                     >
-                      {x.colour}
+                      {value}
                     </button>
                   ))}
+                </div>
               </div>
-            </div>
+            ))}
             <p className={"availability " + (!v.stock ? "none" : "")}>
               {v.stock ? v.stock + " pieces available" : "Out of stock"}
             </p>
@@ -345,32 +368,49 @@ export function Product({ p, data, saved, toggle, onAdd }) {
             </div>
           </div>
           <hr />
-          <p>
-            <b>Fabric</b> · {p.fabric}
-          </p>
-          <details>
-            <summary>Size-wise wholesale rates</summary>
-            <table>
-              <thead>
-                <tr>
-                  <th>Size</th>
-                  <th>Colour</th>
-                  <th>Price</th>
-                  <th>Stock</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.variants.map((x) => (
-                  <tr key={x.id}>
-                    <td>{x.size}</td>
-                    <td>{x.colour}</td>
-                    <td>{rupees(x.price)}</td>
-                    <td>{x.stock}</td>
+          {(p.fabric || p.specifications?.length > 0) && (
+            <dl className="product-specifications">
+              {p.fabric && (
+                <div>
+                  <dt>Fabric</dt>
+                  <dd>{p.fabric}</dd>
+                </div>
+              )}
+              {(p.specifications ?? []).map((f, i) => (
+                <div key={i}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {fields.length > 0 && (
+            <details>
+              <summary>Variant wholesale rates</summary>
+              <table>
+                <thead>
+                  <tr>
+                    {fields.map((field) => (
+                      <th key={field.id}>{field.label}</th>
+                    ))}
+                    <th>Price</th>
+                    <th>Stock</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
+                </thead>
+                <tbody>
+                  {p.variants.map((variant) => (
+                    <tr key={variant.id}>
+                      {fields.map((field) => (
+                        <td key={field.id}>{optionValue(variant, field.id)}</td>
+                      ))}
+                      <td>{rupees(variant.price)}</td>
+                      <td>{variant.stock}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          )}
           {p.video && (
             <a
               className="textbtn"

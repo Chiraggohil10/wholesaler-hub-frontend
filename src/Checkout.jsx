@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { Dialog, Stepper, media, request, rupees } from "./core";
+import { variantText } from "./product-options";
 export function Bag({
   data,
   cart,
@@ -117,12 +118,9 @@ export function Bag({
                 <h3>{r.p?.name || "Unavailable product"}</h3>
                 <small>
                   {r.v
-                    ? r.v.size +
-                      " · " +
-                      r.v.colour +
-                      " · " +
-                      rupees(r.v.price) +
-                      " / piece"
+                    ? [variantText(r.p, r.v), rupees(r.v.price) + " / piece"]
+                        .filter(Boolean)
+                        .join(" · ")
                     : "Variant unavailable"}
                 </small>
                 <div className="row">
