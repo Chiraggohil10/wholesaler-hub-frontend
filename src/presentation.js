@@ -11,6 +11,17 @@ export const defaultPresentation = {
   showBillPdf: true,
   orderMode: "whatsapp",
   defaultLanguage: "gu",
+  minimumOrderValue: 0,
+  showQuickOrder: true,
+  showStockQuantity: true,
+  showPrices: true,
+  showPricesOnlyAfterLogin: false,
+  showStockStatus: true,
+  enableCartAndCheckout: true,
+  enableMeeshoFlipkartLinks: true,
+  secondary: "#294952",
+  background: "#FFFFFF",
+  defaultWhatsAppNumber: "",
 };
 export const presentation = (s) => ({
   ...defaultPresentation,
@@ -32,6 +43,11 @@ export function applyTheme(s) {
     accent = p.accent,
     surface = p.surface;
   for (const [k, v] of Object.entries({
+    "--color-primary": primary,
+    "--color-accent": accent,
+    "--color-secondary": p.secondary,
+    "--color-bg": p.background,
+    "--color-surface": surface,
     "--plum": primary,
     "--teal": primary,
     "--berry": primary,
@@ -47,4 +63,7 @@ export function applyTheme(s) {
 export const minQty = (p) => p.minimumQuantity || 1;
 export const stepQty = (p) => p.quantityStep || 1;
 export const validQty = (p, q) =>
-  Number.isInteger(q) && q >= minQty(p) && (q - minQty(p)) % stepQty(p) === 0;
+  Number.isInteger(q) &&
+  q <= 10000 &&
+  q >= minQty(p) &&
+  (q - minQty(p)) % stepQty(p) === 0;

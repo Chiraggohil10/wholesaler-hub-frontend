@@ -108,3 +108,17 @@ export function Stepper({ value, onChange, max = 10000, label = "Quantity" }) {
     </div>
   );
 }
+
+// Preserve image geometry when an upload is unavailable.
+document.addEventListener(
+  "error",
+  (event) => {
+    const img = event.target;
+    if (
+      img instanceof HTMLImageElement &&
+      !img.src.endsWith("/image-placeholder.svg")
+    )
+      img.src = import.meta.env.BASE_URL + "image-placeholder.svg";
+  },
+  true,
+);

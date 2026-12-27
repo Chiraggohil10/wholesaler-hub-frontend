@@ -9,14 +9,14 @@ import {
 } from "lucide-react";
 import { t } from "./i18n";
 import { request, rupees } from "./core";
-export function PriceList() {
+export function PriceList({ token }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function download() {
     setBusy(true);
     setError("");
     try {
-      const blob = await request("/catalog/price-list", { blob: true });
+      const blob = await request("/catalog/price-list", { blob: true, token });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

@@ -18,6 +18,7 @@ import {
 import { Stepper, media, request, rupees } from "./core";
 import { variantText } from "./product-options";
 import { presentation, minQty, stepQty, validQty } from "./presentation";
+import { unitRate, minOrderPaise } from "./pricing";
 function download(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -42,17 +43,33 @@ export function Bag({
 }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
-    [result, setResult] = useState(null);
+    [result, setResult] = useState(null),
+    [note, setNote] = useState(() => sessionStorage.getItem("shop-note") || ""),
+    [purchaseRef, setPurchaseRef] = useState(
+      () => sessionStorage.getItem("shop-po") || "",
+    );
+  useEffect(() => {
+    sessionStorage.setItem("shop-note", note);
+    sessionStorage.setItem("shop-po", purchaseRef);
+  }, [note, purchaseRef]);
   const cfg = presentation(data.settings);
   const rows = cart.map((r) => {
     const p = data.products.find((p) => p.id === r.productId);
     return { ...r, p, v: p?.variants.find((v) => v.id === r.variantId) };
   });
   const total = rows.reduce(
-      (n, r) => n + Math.round((r.v?.price || 0) * 100) * r.qty,
+      (n, r) => n + (r.v ? unitRate(r.v, r.qty) : 0) * r.qty,
       0,
     ),
     balance = profile?.balance || 0;
+  const minimum = minOrderPaise(data.settings),
+    belowMinimum = data.pricesVisible !== false && total < minimum;
+  const savings = rows.reduce(
+    (n, r) =>
+      n +
+      (r.v ? Math.round(r.v.price * 100) - unitRate(r.v, r.qty) : 0) * r.qty,
+    0,
+  );
   const selectedBranch = data.branches.find((b) => b.id === branch);
   const unavailable = rows.some(
     (r) => !r.v || r.v.stock < r.qty || !validQty(r.p, r.qty),
@@ -63,7 +80,8 @@ export function Bag({
       requireLogin();
       return;
     }
-    if (busy || unavailable || !selectedBranch || !cart.length) return;
+    if (busy || unavailable || belowMinimum || !selectedBranch || !cart.length)
+      return;
     setBusy(action);
     setError("");
     try {
@@ -71,7 +89,17 @@ export function Bag({
         name: profile.name,
         branchId: branch,
         items: cart,
-        expected: { total, balance, whatsapp: selectedBranch.whatsapp },
+        note: note.trim(),
+        purchaseRef: purchaseRef.trim(),
+        ...(data.pricesVisible !== false
+          ? {
+              expected: {
+                total,
+                balance,
+                whatsapp: cfg.defaultWhatsAppNumber || selectedBranch.whatsapp,
+              },
+            }
+          : {}),
       };
       if (action === "pdf") {
         download(
@@ -102,6 +130,8 @@ export function Bag({
       );
       setResult(response);
       clear();
+      setNote("");
+      setPurchaseRef("");
     } catch (e) {
       setError(e.message);
       if (e.status === 401) {
@@ -138,9 +168,16 @@ export function Bag({
               "Your order is now visible to the selected branch. Stock and payment are confirmed by the branch.",
             )}
           </p>
+          <p className="summary-note">
+            {t(
+              "Send your saved request on WhatsApp so the branch can prepare pickup or dispatch after confirmation.",
+            )}
+          </p>
           <div className="order-reference">
             <span>{t("Order reference")}</span>
-            <strong>#{result.id.slice(0, 8).toUpperCase()}</strong>
+            <strong>
+              {result.orderNumber || "#" + result.id.slice(0, 8).toUpperCase()}
+            </strong>
           </div>
           {result.url && (
             <a
@@ -220,7 +257,9 @@ export function Bag({
                     {r.v ? variantText(r.p, r.v) : t("Variant unavailable")}
                   </p>
                   <small>
-                    {r.v ? rupees(r.v.price) + " " + t("/ piece") : ""}
+                    {r.v && data.pricesVisible !== false
+                      ? rupees(unitRate(r.v, r.qty) / 100) + " " + t("/ piece")
+                      : ""}
                   </small>
                   <div className="cart-item-controls">
                     <div className="stepper">
@@ -256,7 +295,8 @@ export function Bag({
                   </div>
                 </div>
                 <strong className="cart-amount">
-                  {rupees((r.v?.price || 0) * r.qty)}
+                  {data.pricesVisible !== false &&
+                    rupees((r.v ? unitRate(r.v, r.qty) / 100 : 0) * r.qty)}
                 </strong>
               </article>
             ))}
@@ -293,20 +333,54 @@ export function Bag({
                 ))}
               </select>
             </label>
-            <div className="totals">
-              <div>
-                <span>{t("Bill total")}</span>
-                <b>{rupees(total / 100)}</b>
-              </div>
-              <div>
-                <span>{t("Old balance")}</span>
-                <b>{profile ? rupees(balance / 100) : "—"}</b>
-              </div>
-              <div>
-                <strong>{t("Net payable")}</strong>
-                <strong>{rupees((total + balance) / 100)}</strong>
-              </div>
+            <div className="order-extra">
+              <label className="field">
+                {t("Purchase reference (optional)")}
+                <input
+                  maxLength={80}
+                  value={purchaseRef}
+                  onChange={(e) => setPurchaseRef(e.target.value)}
+                  placeholder={t("Your purchase order number")}
+                />
+              </label>
+              <label className="field">
+                {t("Order notes (optional)")}
+                <textarea
+                  maxLength={400}
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t("Pickup instructions or special requests")}
+                />
+              </label>
             </div>
+            {data.pricesVisible !== false && savings > 0 && (
+              <p className="bulk-saving">
+                {t("Bulk pricing savings")}: {rupees(savings / 100)}
+              </p>
+            )}
+            {belowMinimum && (
+              <p className="notice">
+                {t("Minimum order value")}: {rupees(minimum / 100)} · {t("Add")}{" "}
+                {rupees((minimum - total) / 100)} {t("more to order")}
+              </p>
+            )}
+            {data.pricesVisible !== false && (
+              <div className="totals">
+                <div>
+                  <span>{t("Bill total")}</span>
+                  <b>{rupees(total / 100)}</b>
+                </div>
+                <div>
+                  <span>{t("Old balance")}</span>
+                  <b>{profile ? rupees(balance / 100) : "—"}</b>
+                </div>
+                <div>
+                  <strong>{t("Net payable")}</strong>
+                  <strong>{rupees((total + balance) / 100)}</strong>
+                </div>
+              </div>
+            )}
             {unavailable && (
               <p className="notice">
                 {t(
@@ -330,7 +404,9 @@ export function Bag({
                   <button
                     className="btn green full"
                     onClick={() => checkout("whatsapp")}
-                    disabled={!!busy || unavailable || !selectedBranch}
+                    disabled={
+                      !!busy || unavailable || belowMinimum || !selectedBranch
+                    }
                   >
                     <MessageCircle size={18} />
                     {busy === "whatsapp"
@@ -342,7 +418,9 @@ export function Bag({
                   <button
                     className="btn full"
                     onClick={() => checkout("website")}
-                    disabled={!!busy || unavailable || !selectedBranch}
+                    disabled={
+                      !!busy || unavailable || belowMinimum || !selectedBranch
+                    }
                   >
                     <ShoppingBag size={18} />
                     {busy === "website"
@@ -354,7 +432,9 @@ export function Bag({
                   <button
                     className="btn secondary full"
                     onClick={() => checkout("pdf")}
-                    disabled={!!busy || unavailable || !selectedBranch}
+                    disabled={
+                      !!busy || unavailable || belowMinimum || !selectedBranch
+                    }
                   >
                     <FileDown size={18} />
                     {busy === "pdf"
@@ -464,10 +544,12 @@ export function Account({
             <p>{profile.email}</p>
             {profile.company && <p>{profile.company}</p>}
             {profile.phone && <p>{profile.phone}</p>}
-            <div className="account-balance">
-              <span>{t("Old balance")}</span>
-              <strong>{rupees(profile.balance / 100)}</strong>
-            </div>
+            {config.pricesVisible && (
+              <div className="account-balance">
+                <span>{t("Old balance")}</span>
+                <strong>{rupees(profile.balance / 100)}</strong>
+              </div>
+            )}
             <button className="btn secondary full" onClick={onLogout}>
               {t("Sign out")}
             </button>
@@ -512,15 +594,23 @@ export function Account({
                     {o.bill.lines.map((l, i) => (
                       <div key={i}>
                         <span>
-                          {l.name} · {l.qty} × {rupees(l.rate / 100)}
+                          {l.name} · {l.qty}
+                          {o.bill.showPrices !== false && config.pricesVisible
+                            ? " × " + rupees(l.rate / 100)
+                            : ""}
                         </span>
-                        <b>{rupees(l.total / 100)}</b>
+                        {o.bill.showPrices !== false &&
+                          config.pricesVisible && (
+                            <b>{rupees(l.total / 100)}</b>
+                          )}
                       </div>
                     ))}
                   </div>
                   <div className="history-footer">
                     <b>
-                      {t("Net payable")} {rupees(o.bill.payable / 100)}
+                      {o.bill.showPrices !== false && config.pricesVisible
+                        ? t("Net payable") + " " + rupees(o.bill.payable / 100)
+                        : t("Contact for wholesale rate")}
                     </b>
                     <div className="row">
                       {config.showBillPdf && (
@@ -626,22 +716,34 @@ export function Account({
                 />
               </label>
               <label className="field">
-                {t("Company (optional)")}
+                {t("Shop / business name")}
                 <input
                   name="company"
+                  required
                   maxLength={120}
                   autoComplete="organization"
                 />
               </label>
               <label className="field">
-                {t("Phone (optional)")}
+                {t("Mobile number")}
                 <input
                   name="phone"
+                  required
                   type="tel"
                   maxLength={25}
                   autoComplete="tel"
                 />
               </label>
+              <div className="registration-location">
+                <label className="field">
+                  {t("City")}
+                  <input name="city" required maxLength={100} />
+                </label>
+                <label className="field">
+                  {t("State")}
+                  <input name="state" required maxLength={100} />
+                </label>
+              </div>
             </>
           )}
           <label className="field">

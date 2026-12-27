@@ -91,7 +91,7 @@ Price · high to low|ભાવ · વધુથી ઓછો|भाव · अध�
 Name · A to Z|નામ · A થી Z|नाम · A से Z
 product|પ્રોડક્ટ|प्रोडक्ट
 products|પ્રોડક્ટ્સ|प्रोडक्ट्स
-Reset filters|ફિલ્ટર રીસેટ|फिल्टर रीसेट
+Reset filters|ફિલ્ટર દૂર કરો|फ़िल्टर हटाएँ
 No matching saved styles|મેળ ખાતી સેવ ડિઝાઇન નથી|मेल खाने वाली सेव डिज़ाइन नहीं
 No matching products|મેળ ખાતી પ્રોડક્ટ નથી|मेल खाने वाले प्रोडक्ट नहीं
 Try another category or search.|બીજી કેટેગરી કે શોધ અજમાવો.|दूसरी कैटेगरी या खोज आज़माएँ।
@@ -220,3 +220,45 @@ Choose options|વિકલ્પ પસંદ કરો|विकल्प च�
 Ready for pickup|લેવા માટે તૈયાર|पिकअप के लिए तैयार
 Completed|પૂર્ણ થયેલ|पूरा हुआ
 Your order is ready for pickup. Visit your selected branch.|તમારો ઓર્ડર લેવા માટે તૈયાર છે. પસંદ કરેલી શાખાની મુલાકાત લો.|आपका ऑर्डर पिकअप के लिए तैयार है। चुनी हुई शाखा पर जाएँ।
+Quick order|ઝડપી ઓર્ડર|त्वरित ऑर्डर
+Enter quantities for multiple variants and add them together.|એકસાથે અનેક વિકલ્પોની જથ્થા પસંદ કરો.|एक साथ कई विकल्पों की मात्रा चुनें।
+Search product, SKU or variant|પ્રોડક્ટ, SKU કે વિકલ્પ શોધો|उत्पाद, SKU या विकल्प खोजें
+Available items only|માત્ર ઉપલબ્ધ વસ્તુઓ|केवल उपलब्ध सामान
+Product / variant|પ્રોડક્ટ / વિકલ્પ|उत्पाद / विकल्प
+Unit price|એકમ ભાવ|प्रति इकाई मूल्य
+Standard|સામાન્ય|सामान्य
+In cart|કાર્ટમાં|कार्ट में
+pieces selected|નંગ પસંદ કર્યા|पीस चुने गए
+Change to cart total|કાર્ટની રકમમાં ફેરફાર|कार्ट की राशि में बदलाव
+Add selected items|પસંદ કરેલા ઉમેરો|चुने गए सामान जोड़ें
+Selected items added to your bag|પસંદ કરેલી વસ્તુઓ કાર્ટમાં ઉમેરાઈ|चुने गए सामान कार्ट में जुड़े
+View cart|કાર્ટ જુઓ|कार्ट देखें
+Bulk rates|જથ્થાબંધ ભાવ|थोक दरें
+MOQ|ન્યૂનતમ જથ્થો|न्यूनतम मात्रा
+Maximum unit price|મહત્તમ એકમ ભાવ|अधिकतम प्रति इकाई कीमत
+Grid view|ગ્રીડ|ग्रिड
+List view|યાદી|सूची
+Filtered results|ફિલ્ટર કરેલા પરિણામો|फ़िल्टर किए गए परिणाम
+Most stock|સૌથી વધુ સ્ટોક|सबसे अधिक स्टॉक
+Quantity pricing|જથ્થા પ્રમાણે ભાવ|मात्रा के अनुसार मूल्य
+Base price|મૂળ ભાવ|मूल मूल्य
+Share product|પ્રોડક્ટ શેર કરો|उत्पाद साझा करें
+Purchase reference (optional)|ખરીદી સંદર્ભ (વૈકલ્પિક)|खरीद संदर्भ (वैकल्पिक)
+Your purchase order number|ખરીદી ઓર્ડર નંબર|खरीद ऑर्डर नंबर
+Order notes (optional)|ઓર્ડર નોંધ (વૈકલ્પિક)|ऑर्डर नोट (वैकल्पिक)
+Pickup instructions or special requests|પિકઅપ સૂચના અથવા ખાસ વિનંતી|पिकअप निर्देश या विशेष अनुरोध
+Bulk pricing savings|જથ્થાબંધ ખરીદીની બચત|थोक खरीद की बचत
+Minimum order value|ન્યૂનતમ ઓર્ડર રકમ|न्यूनतम ऑर्डर राशि
+more to order|વધુ ઉમેરો|और जोड़ें
+Login to view wholesale rate|હોલસેલ ભાવ જોવા લૉગિન કરો|थोक दर देखने के लिए लॉगिन करें
+Contact for wholesale rate|હોલસેલ ભાવ માટે સંપર્ક કરો|थोक दर के लिए संपर्क करें
+Inquire on WhatsApp|WhatsApp પર પૂછપરછ|WhatsApp पर पूछताछ
+Shop / business name|દુકાન / વ્યવસાયનું નામ|दुकान / व्यवसाय का नाम
+Mobile number|મોબાઇલ નંબર|मोबाइल नंबर
+City|શહેર|शहर
+State|રાજ્ય|राज्य
+Too many distinct variants in cart|કાર્ટમાં ખૂબ વધારે વિકલ્પો છે|कार्ट में बहुत अधिक विकल्प हैं
+Minimum order value is not met.|ન્યૂનતમ ઓર્ડર રકમ પૂરી નથી.|न्यूनतम ऑर्डर राशि पूरी नहीं है।
+Online ordering is disabled.|ઑનલાઇન ઓર્ડર અત્યારે બંધ છે.|ऑनलाइन ऑर्डर अभी बंद है।
+Your account is not approved.|તમારું ખાતું મંજૂર નથી.|आपका खाता स्वीकृत नहीं है।
+Send your saved request on WhatsApp so the branch can prepare pickup or dispatch after confirmation.|સાચવેલી વિનંતી WhatsApp પર મોકલો જેથી શાખા પુષ્ટિ પછી પિકઅપ કે ડિલિવરી તૈયાર કરી શકે.|सहेजा हुआ अनुरोध WhatsApp पर भेजें ताकि पुष्टि के बाद शाखा पिकअप या डिस्पैच तैयार कर सके।

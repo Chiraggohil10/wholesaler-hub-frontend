@@ -46,6 +46,11 @@ export function displayCatalogue(data) {
     "footer",
   ])
     settings[k] = l(s[k]);
+  settings.trustBadges = (s.trustBadges || []).map(l);
+  settings.heroSlides = (s.heroSlides || []).map((x) => ({
+    ...x,
+    label: x.label ? l(x.label) : undefined,
+  }));
   settings.sections = s.sections
     .map((r, i) => ({
       ...r,

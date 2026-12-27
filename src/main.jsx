@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ListPlus,
   MapPin,
   Search,
   Heart,
@@ -23,6 +24,8 @@ import { Bag, Account } from "./Checkout";
 import "./base.css";
 import "./shop.css";
 import "./design.css";
+import "./market.css";
+import { BulkOrder } from "./BulkOrder";
 function useSaved(key, initial) {
   const [value, set] = useState(() => read(key, initial));
   useEffect(
@@ -31,7 +34,9 @@ function useSaved(key, initial) {
   );
   return [value, set];
 }
-const routeNow = () => location.hash.slice(1) || "/";
+const routeNow = () =>
+  location.hash.slice(1) ||
+  (location.pathname !== "/" ? location.pathname : "/");
 function App() {
   const [route, setRoute] = useState(routeNow),
     [raw, setRaw] = useState(null),
@@ -54,13 +59,24 @@ function App() {
     chosenLang = lang || cfg.defaultLanguage;
   setDisplayLanguage(chosenLang);
   if (raw) applyTheme(raw.settings);
+  useEffect(() => {
+    if (!raw) return;
+    let icon = document.querySelector("link[rel=icon]");
+    if (!icon) {
+      icon = document.createElement("link");
+      icon.rel = "icon";
+      document.head.append(icon);
+    }
+    if (raw.settings.favicon || raw.settings.logo)
+      icon.href = media(raw.settings.favicon || raw.settings.logo);
+  }, [raw]);
   const data = useMemo(
     () => (raw ? displayCatalogue(raw) : null),
     [raw, chosenLang],
   );
   async function refresh() {
     try {
-      setRaw(await request("/catalog"));
+      setRaw(await request("/catalog", { token }));
       setError("");
     } catch (e) {
       setError(e.message);
@@ -77,7 +93,7 @@ function App() {
       window.removeEventListener("focus", focus);
       clearInterval(id);
     };
-  }, []);
+  }, [token]);
   useEffect(() => {
     const fn = () => {
       setRoute(routeNow());
@@ -185,23 +201,42 @@ function App() {
         )
         .filter((r) => r.qty > 0),
     );
-  function add(p, v, qty) {
-    const old = cart.find((r) => r.productId === p.id && r.variantId === v.id),
-      sum = (old?.qty || 0) + qty;
-    if (!validQty(p, sum) || sum > Math.min(v.stock, 10000)) {
-      setToast("Quantity does not match the minimum or pack size.");
-      return;
+  function batchAdd(entries) {
+    if (!cfg.enableCartAndCheckout) return false;
+    const next = cart.map((r) => ({ ...r }));
+    for (const { p, v, qty } of entries) {
+      const old = next.find(
+        (r) => r.productId === p.id && r.variantId === v.id,
+      );
+      const sum = (old?.qty || 0) + qty;
+      if (
+        !Number.isInteger(qty) ||
+        qty <= 0 ||
+        !validQty(p, sum) ||
+        sum > Math.min(v.stock, 10000)
+      ) {
+        setToast("Quantity does not match the minimum or pack size.");
+        return false;
+      }
+      if (old) old.qty = sum;
+      else next.push({ productId: p.id, variantId: v.id, qty: sum });
     }
-    if (old) change(old, sum);
-    else
-      setCart((old) => [
-        ...old,
-        { productId: p.id, variantId: v.id, qty: sum },
-      ]);
+    if (next.length > 150) {
+      setToast("Too many distinct variants in cart");
+      return false;
+    }
+    setCart(next);
     setToast("Added to your bag");
+    return true;
+  }
+  function add(p, v, qty) {
+    return batchAdd([{ p, v, qty }]);
   }
   const nav = [
     ["/catalogue", s.catalogueLabel],
+    ...(cfg.showQuickOrder && cfg.enableCartAndCheckout
+      ? [["/quick-order", t("Quick order")]]
+      : []),
     ...(s.sections.length ? [["/studio", s.studioLabel]] : []),
     ...(data.branches.length ? [["/branches", s.branchesLabel]] : []),
   ];
@@ -331,15 +366,17 @@ function App() {
               <UserRound size={21} />
               <span>{profile ? t("Account") : t("Sign in")}</span>
             </a>
-            <a
-              className="header-cart"
-              href="#/cart"
-              aria-label={t("Open bag") + ", " + bagCount}
-            >
-              <ShoppingBag size={21} />
-              <span>{t("Bag")}</span>
-              <b>{bagCount}</b>
-            </a>
+            {cfg.enableCartAndCheckout && (
+              <a
+                className="header-cart"
+                href="#/cart"
+                aria-label={t("Open bag") + ", " + bagCount}
+              >
+                <ShoppingBag size={21} />
+                <span>{t("Bag")}</span>
+                <b>{bagCount}</b>
+              </a>
+            )}
             <button
               className="mobile-toggle icon"
               onClick={() => setMenu(true)}
@@ -363,15 +400,26 @@ function App() {
                 {label}
               </a>
             ))}
-            {sectionNav.map(([url, label]) => (
-              <a
-                key={url}
-                href={"#" + url}
-                className={route === url ? "active" : ""}
-              >
-                {label}
-              </a>
-            ))}
+            {!!sectionNav.length && (
+              <details className="nav-more">
+                <summary>
+                  {t("Information")} <ChevronDown size={14} />
+                </summary>
+                <div>
+                  {sectionNav.map(([url, label]) => (
+                    <a
+                      key={url}
+                      href={"#" + url}
+                      onClick={(e) =>
+                        (e.currentTarget.closest("details").open = false)
+                      }
+                    >
+                      {label}
+                    </a>
+                  ))}
+                </div>
+              </details>
+            )}
             {cfg.showBranchBar && selectedBranch && (
               <label className="header-branch">
                 <MapPin size={15} />
@@ -403,6 +451,13 @@ function App() {
       route === "/wishlist" ? (
         <main>
           {route === "/" && cfg.showHero && <Hero s={s} />}
+          {route === "/" && s.trustBadges?.length > 0 && (
+            <div className="wrap trust-strip">
+              {s.trustBadges.map((x, i) => (
+                <span key={i}>{x}</span>
+              ))}
+            </div>
+          )}
           {route === "/" && (
             <section className="wrap category-strip">
               <div className="category-strip-head">
@@ -412,27 +467,34 @@ function App() {
                 </a>
               </div>
               <div className="category-tiles">
-                {data.categories.map((c) => {
-                  const photo =
-                    c.image ||
-                    data.products.find((p) => p.categoryId === c.id)?.images[0];
-                  return (
-                    <a
-                      className="category-tile"
-                      key={c.id}
-                      href={"#/catalogue/" + c.id}
-                    >
-                      {photo ? (
-                        <img src={media(photo)} alt="" />
-                      ) : (
-                        <span className="category-symbol">
-                          <Grid2X2 size={25} />
-                        </span>
-                      )}
-                      <strong>{c.name}</strong>
-                    </a>
-                  );
-                })}
+                {data.categories
+                  .filter(
+                    (c) =>
+                      c.image ||
+                      data.products.some((p) => p.categoryId === c.id),
+                  )
+                  .map((c) => {
+                    const photo =
+                      c.image ||
+                      data.products.find((p) => p.categoryId === c.id)
+                        ?.images[0];
+                    return (
+                      <a
+                        className="category-tile"
+                        key={c.id}
+                        href={"#/catalogue/" + c.id}
+                      >
+                        {photo ? (
+                          <img src={media(photo)} alt="" />
+                        ) : (
+                          <span className="category-symbol">
+                            <Grid2X2 size={25} />
+                          </span>
+                        )}
+                        <strong>{c.name}</strong>
+                      </a>
+                    );
+                  })}
               </div>
             </section>
           )}
@@ -447,12 +509,15 @@ function App() {
             query={query}
             setQuery={setQuery}
             onlySaved={route === "/wishlist"}
+            home={route === "/"}
           />
-          {cfg.showPriceList && route !== "/wishlist" && (
-            <div className="wrap price-list-row">
-              <PriceList />
-            </div>
-          )}
+          {cfg.showPriceList &&
+            data.pricesVisible !== false &&
+            route !== "/wishlist" && (
+              <div className="wrap price-list-row">
+                <PriceList token={token} />
+              </div>
+            )}
           {route === "/" && (
             <>
               {cfg.showAbout && (
@@ -478,8 +543,25 @@ function App() {
           saved={saved}
           toggle={toggle}
           onAdd={add}
+          onBatch={batchAdd}
+          cart={cart}
+          branch={selectedBranch}
         />
-      ) : route === "/cart" ? (
+      ) : route === "/quick-order" &&
+        cfg.showQuickOrder &&
+        cfg.enableCartAndCheckout ? (
+        <main className="wrap quick-page">
+          <a className="crumb" href="#/catalogue">
+            {t("Back to catalogue")}
+          </a>
+          <BulkOrder
+            products={data.products}
+            data={data}
+            cart={cart}
+            onBatch={batchAdd}
+          />
+        </main>
+      ) : route === "/cart" && cfg.enableCartAndCheckout ? (
         <Bag
           data={data}
           cart={cart}
@@ -507,7 +589,7 @@ function App() {
           onLogin={login}
           onLogout={logout}
           reorder={reorder}
-          config={cfg}
+          config={{ ...cfg, pricesVisible: data.pricesVisible !== false }}
           returning={authReturn === "/cart"}
         />
       ) : route === "/branches" ? (
@@ -569,6 +651,18 @@ function App() {
                 {b.name} · +{b.whatsapp}
               </a>
             ))}
+            {s.supportPhone && (
+              <a href={"tel:" + s.supportPhone}>{s.supportPhone}</a>
+            )}
+            {s.supportEmail && (
+              <a href={"mailto:" + s.supportEmail}>{s.supportEmail}</a>
+            )}
+            {s.address && <p>{s.address}</p>}
+            {s.map && (
+              <a href={s.map} target="_blank" rel="noreferrer">
+                {t("View map")}
+              </a>
+            )}
             {s.links.map((l, i) => (
               <a href={l.url} key={i} target="_blank" rel="noreferrer">
                 {l.label} ↗
@@ -581,8 +675,20 @@ function App() {
         {[
           [House, t("Home"), "/"],
           [Grid2X2, t("Catalogue"), "/catalogue"],
-          ...(cfg.showWishlist ? [[Heart, t("Saved"), "/wishlist"]] : []),
-          [ShoppingBag, t("Bag") + (bagCount ? " · " + bagCount : ""), "/cart"],
+          ...(cfg.showQuickOrder && cfg.enableCartAndCheckout
+            ? [[ListPlus, t("Quick order"), "/quick-order"]]
+            : cfg.showWishlist
+              ? [[Heart, t("Saved"), "/wishlist"]]
+              : []),
+          ...(cfg.enableCartAndCheckout
+            ? [
+                [
+                  ShoppingBag,
+                  t("Bag") + (bagCount ? " · " + bagCount : ""),
+                  "/cart",
+                ],
+              ]
+            : []),
           [UserRound, t("Account"), profile ? "/account" : "/login"],
         ].map(([Icon, label, path]) => (
           <a
@@ -602,8 +708,9 @@ function App() {
               ["/", t("Home")],
               ...nav,
               ...sectionNav,
+              ...(cfg.showWishlist ? [["/wishlist", t("Saved")]] : []),
               ["/account", t("Account")],
-              ["/cart", t("Bag")],
+              ...(cfg.enableCartAndCheckout ? [["/cart", t("Bag")]] : []),
             ].map(([path, label]) => (
               <button
                 key={path}
