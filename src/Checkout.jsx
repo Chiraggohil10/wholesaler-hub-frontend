@@ -622,12 +622,14 @@ export function Account({
                           PDF
                         </button>
                       )}
-                      <button
-                        className="btn secondary"
-                        onClick={() => reorder(o.bill.lines)}
-                      >
-                        {t("Reorder")}
-                      </button>
+                      {config.enableCartAndCheckout && (
+                        <button
+                          className="btn secondary"
+                          onClick={() => reorder(o.bill.lines)}
+                        >
+                          {t("Reorder")}
+                        </button>
+                      )}
                       {o.channel !== "website" &&
                         ["Requested", "Confirmed", "Ready for pickup"].includes(
                           o.status,

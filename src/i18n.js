@@ -88,6 +88,10 @@ export function displayCatalogue(data) {
     products: data.products.map((p) => ({
       ...p,
       originalName: p.name,
+      marketplaceLinks: (p.marketplaceLinks || []).map((l) => ({
+        ...l,
+        label: local(p, l.label),
+      })),
       originalFabric: p.fabric,
       name: local(p, p.name),
       fabric: local(p, p.fabric),

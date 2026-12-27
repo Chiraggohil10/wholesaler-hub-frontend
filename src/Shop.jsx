@@ -92,6 +92,7 @@ export function ProductCard({
             )}
           </div>
         )}
+        {pricesVisible && p.mrp && <small>MRP: {rupees(p.mrp)}</small>}
         <div className="market-variants">
           {fields.map((f) => {
             const values = [

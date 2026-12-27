@@ -273,28 +273,23 @@ function App() {
     </a>
   );
   function reorder(items) {
-    const lines = items
-      .filter((r) =>
-        data.products.some(
-          (p) =>
-            p.id === r.productId &&
-            p.variants.some((v) => v.id === r.variantId && v.stock >= r.qty) &&
-            validQty(p, r.qty),
-        ),
-      )
-      .map((r) => ({
-        productId: r.productId,
-        variantId: r.variantId,
-        qty: r.qty,
-      }));
-    if (!lines.length) {
+    if (!cfg.enableCartAndCheckout) return;
+    const entries = items.flatMap((r) => {
+      const p = data.products.find((p) => p.id === r.productId),
+        v = p?.variants.find((v) => v.id === r.variantId);
+      return p && v && validQty(p, r.qty) && v.stock >= r.qty
+        ? [{ p, v, qty: r.qty }]
+        : [];
+    });
+    if (!entries.length) {
       setToast("No matching products");
       return;
     }
-    setCart(lines);
-    if (lines.length !== items.length)
-      setToast("Some items are no longer available.");
-    go("/cart");
+    if (batchAdd(entries)) {
+      if (entries.length !== items.length)
+        setToast("Some items are no longer available.");
+      go("/cart");
+    }
   }
   return (
     <>
